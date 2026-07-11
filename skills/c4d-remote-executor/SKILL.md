@@ -12,7 +12,7 @@ Use this self-contained skill to send Python scripts from Codex to a running Cin
 ## Skill Resources
 
 - Client: `scripts/send_to_c4d.py`
-- C4D plugin assets: `assets/c4d_plugin/` (install all files together in one plugin folder)
+- C4D plugin folder: `assets/remote_executor/` (copy this complete folder directly into Cinema 4D's `plugins` directory)
 - Reusable C4D scripts: `scripts/c4d/`
 - SDK cheatsheet: `references/c4d_sdk_knowledge/`
 - SDK index: `references/c4d_sdk_knowledge/index.json`
@@ -38,7 +38,7 @@ The bridge executes each submitted file in a fresh namespace with `__name__ == "
 
 ## Workflow
 
-1. Assume Cinema 4D must already be open and all files from `assets/c4d_plugin/` must be installed together in one plugin folder and loaded.
+1. Assume Cinema 4D must already be open and the complete `assets/remote_executor/` folder must be copied into Cinema 4D's `plugins` directory and loaded. Do not ask the user to create or assemble the `remote_executor` folder manually.
 2. Use the cheatsheet lookup policy above to gather only the needed API/recipe context.
 3. Create or edit a task-specific script in a suitable workspace path.
 4. Keep scripts small, focused, and repeatable.

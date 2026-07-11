@@ -8,8 +8,9 @@ deliverables inside `skills/c4d-remote-executor/`:
 - `SKILL.md` defines the agent workflow and safety rules.
 - `scripts/send_to_c4d.py` is the local Python client; runnable C4D examples
   live in `scripts/c4d/`.
-- `assets/c4d_plugin/` contains the Cinema 4D plugin and its verification and
-  preview modules; install all files together in one `remote_executor` folder.
+- `assets/remote_executor/` is the complete Cinema 4D plugin folder containing
+  the plugin and its verification and preview modules; copy this folder directly
+  into Cinema 4D's `plugins` directory.
 - `references/c4d_sdk_knowledge/` contains the indexed SDK notes: `api/` for
   API behavior, `recipes/` for reusable patterns, and `verify_scripts/` for
   focused C4D probes.

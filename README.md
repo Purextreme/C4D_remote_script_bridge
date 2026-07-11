@@ -10,7 +10,7 @@ skills/c4d-remote-executor/
   agents/openai.yaml
   scripts/send_to_c4d.py
   scripts/c4d/
-  assets/c4d_plugin/
+  assets/remote_executor/       # 可直接复制的完整 C4D 插件文件夹
   references/c4d_sdk_knowledge/
 ```
 
@@ -31,10 +31,21 @@ Copy-Item -Recurse -Force .\skills\c4d-remote-executor $env:USERPROFILE\.codex\s
 ## 安装 C4D 插件
 
 1. 在 C4D 中打开 `Edit > Preferences > Open Preferences Folder`。
-2. 进入或创建 `plugins` 目录。
-3. 在 `plugins` 中创建 `remote_executor` 文件夹。
-4. 将 `skills/c4d-remote-executor/assets/c4d_plugin/` 中的三个文件全部复制到该文件夹。
-5. 重启 Cinema 4D。
+2. 进入 `plugins` 目录；如果 C4D 尚未生成该目录，再创建它。
+3. 将仓库中的 `skills/c4d-remote-executor/assets/remote_executor/` 文件夹整体复制到 `plugins` 目录。
+4. 重启 Cinema 4D。
+
+复制完成后的结构应为：
+
+```text
+plugins/
+  remote_executor/
+    remote_executor.pyp
+    preview_core.py
+    verification_core.py
+```
+
+不要只复制其中的 `.pyp` 文件，也不需要手动创建 `remote_executor` 文件夹；仓库已经提供了完整目录。
 
 启动成功后，C4D 控制台会输出：
 
@@ -72,7 +83,7 @@ py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.p
 py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --assertions rules.json --preview path\to\your_script.py
 ```
 
-`--preview` 使用临时 Camera 和克隆的 Standard Renderer settings，不修改正式 RenderData；client 会拒绝全黑、全白、全透明或低方差图片，并以非零退出码报告 assertion 或图像验证失败。
+`--preview` 默认使用临时 Camera、Viewport Renderer 和克隆的 settings，不修改正式 RenderData；client 会拒绝全黑、全白、全透明或低方差图片，并以非零退出码报告 assertion 或图像验证失败。只有用户明确要求验证标准渲染结果时，才使用 `--preview-renderer standard`。
 图像检查按需依赖 `Pillow`（`py -3.12 -m pip install Pillow`）；不使用 `--preview` 时不需要该依赖。
 
 ## 速查表使用原则
