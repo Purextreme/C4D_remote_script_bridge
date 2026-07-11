@@ -75,16 +75,18 @@ def _object_info(doc, obj, parent_id, depth, detailed):
 def scene_snapshot(doc=None, detailed=False):
     doc = doc or c4d.documents.GetActiveDocument()
     objects = []
-
-    def visit(first, parent_id=None, depth=0):
-        obj = first
-        while obj:
-            object_id = _object_id(obj)
-            objects.append(_object_info(doc, obj, parent_id, depth, detailed))
-            visit(obj.GetDown(), object_id, depth + 1)
-            obj = obj.GetNext()
-
-    visit(doc.GetFirstObject())
+    first = doc.GetFirstObject()
+    stack = [(first, None, 0)] if first else []
+    while stack:
+        obj, parent_id, depth = stack.pop()
+        object_id = _object_id(obj)
+        objects.append(_object_info(doc, obj, parent_id, depth, detailed))
+        sibling = obj.GetNext()
+        child = obj.GetDown()
+        if sibling:
+            stack.append((sibling, parent_id, depth))
+        if child:
+            stack.append((child, object_id, depth + 1))
     canonical_objects = [dict((key, value) for key, value in item.items() if key != "selected")
                          for item in objects]
     canonical = json.dumps(canonical_objects, sort_keys=True, separators=(",", ":"))

@@ -16,6 +16,8 @@ import c4d
 
 HOST = "127.0.0.1"
 PORT = 4567
+MAX_REQUEST_BYTES = 4 * 1024 * 1024
+REQUEST_READ_TIMEOUT = 10
 
 _server = None
 _server_thread = None
@@ -70,16 +72,24 @@ class RemoteExecutorHandler(socketserver.BaseRequestHandler):
             return
 
         chunks = []
-        while True:
-            chunk = self.request.recv(65536)
-            if not chunk:
-                break
-            chunks.append(chunk)
-
         try:
+            self.request.settimeout(REQUEST_READ_TIMEOUT)
+            total = 0
+            while True:
+                chunk = self.request.recv(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_REQUEST_BYTES:
+                    raise ValueError("request exceeds %d bytes" % MAX_REQUEST_BYTES)
+                chunks.append(chunk)
             payload = b"".join(chunks).decode("utf-8")
             with _execution_lock:
                 result = execute_payload(payload)
+        except socket.timeout:
+            result = protocol_error("request read timed out")
+        except ValueError as exc:
+            result = protocol_error(str(exc))
         except Exception as exc:
             result = error_response("HandlerError", str(exc), traceback.format_exc())
         self.request.sendall(result.encode("utf-8", "replace"))

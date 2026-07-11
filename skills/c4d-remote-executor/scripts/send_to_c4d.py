@@ -8,6 +8,18 @@ from pathlib import Path
 
 HOST = "127.0.0.1"
 PORT = 4567
+RESPONSE_TIMEOUT = 300
+
+
+def remove_old_previews(current_path):
+    current = Path(current_path).resolve()
+    for candidate in current.parent.glob("c4d_remote_preview_*.png"):
+        if candidate.resolve() == current:
+            continue
+        try:
+            candidate.unlink()
+        except OSError:
+            pass
 
 
 def send_script(path, host=HOST, port=PORT, detailed=False, assertions=None,
@@ -25,7 +37,7 @@ def send_script(path, host=HOST, port=PORT, detailed=False, assertions=None,
     })
 
     with socket.create_connection((host, port), timeout=10) as sock:
-        sock.settimeout(None)
+        sock.settimeout(RESPONSE_TIMEOUT)
         sock.sendall(code.encode("utf-8"))
         sock.shutdown(socket.SHUT_WR)
 
@@ -77,7 +89,7 @@ def main(argv=None):
             args.preview, args.preview_renderer,
         )
     except OSError as exc:
-        print("ERROR: could not connect to C4D Remote Executor: %s" % exc, file=sys.stderr)
+        print("ERROR: communication with C4D Remote Executor failed: %s" % exc, file=sys.stderr)
         return 1
 
     if args.preview:
@@ -86,6 +98,7 @@ def main(argv=None):
             preview = payload.get("verification", {}).get("preview")
             if preview and preview.get("path"):
                 from image_inspection import inspect_image
+                remove_old_previews(preview["path"])
                 preview["inspection"] = inspect_image(preview["path"])
                 if not preview["inspection"]["valid"]:
                     payload["ok"] = False

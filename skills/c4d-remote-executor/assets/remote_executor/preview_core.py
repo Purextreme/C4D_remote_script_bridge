@@ -9,11 +9,16 @@ import c4d
 
 def _walk(first):
     result = []
-    obj = first
-    while obj:
+    stack = [first] if first else []
+    while stack:
+        obj = stack.pop()
         result.append(obj)
-        result.extend(_walk(obj.GetDown()))
-        obj = obj.GetNext()
+        sibling = obj.GetNext()
+        child = obj.GetDown()
+        if sibling:
+            stack.append(sibling)
+        if child:
+            stack.append(child)
     return result
 
 
@@ -71,7 +76,7 @@ def render_preview(path, objects=None, width=640, height=360, margin=1.25, rende
 
     base_draw = doc.GetActiveBaseDraw()
     old_camera = base_draw.GetSceneCamera(doc)
-    old_selection = doc.GetActiveObjects(c4d.GETACTIVEOBJECTFLAGS_0)
+    old_selection = doc.GetActiveObjects(c4d.GETACTIVEOBJECTFLAGS_SELECTIONORDER)
     camera = None
     try:
         camera = c4d.BaseObject(c4d.Ocamera)
@@ -111,7 +116,8 @@ def render_preview(path, objects=None, width=640, height=360, margin=1.25, rende
         base_draw.SetSceneCamera(old_camera)
         if camera:
             camera.Remove()
-        doc.SetActiveObject(None, c4d.SELECTION_NEW)
-        for obj in old_selection:
+        first = old_selection[0] if old_selection else None
+        doc.SetActiveObject(first, c4d.SELECTION_NEW)
+        for obj in old_selection[1:]:
             doc.SetActiveObject(obj, c4d.SELECTION_ADD)
         c4d.EventAdd()

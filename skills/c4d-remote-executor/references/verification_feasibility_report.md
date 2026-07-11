@@ -6,19 +6,19 @@
 
 ## 结论
 
-建议吸收的第一版架构是：**统一执行反馈 + scoped snapshot/diff + assertions + 按需 viewport preview**。
+建议吸收的第一版架构是：**统一执行反馈 + shallow/detailed snapshot/diff + assertions + 按需 viewport preview**。
 
 结构化验证是当前最成熟、成本最低的路径。实测 Scene Tree/Object Detail 核心字段、稳定 snapshot hash、完整 diff、逐条 assertion 均可工作。视觉链路已使用 BBox framing、临时 Camera、克隆 RenderData 和 client 图像有效性检测完成闭环。
 
-bridge 现已统一使用 JSON，支持 request_id、duration、stdout/stderr、traceback、result、diff、assertions 和 preview。`doc.DoUndo()` 在当前 worker thread 中返回 `false`，不能把 Undo 当成可靠自动 rollback。timeout/health 状态仍未纳入本轮。
+bridge 现已统一使用 JSON，支持 request_id、duration、stdout/stderr、traceback、result、diff、assertions 和 preview。`doc.DoUndo()` 在当前 worker thread 中返回 `false`，不能把 Undo 当成可靠自动 rollback。传输层已有读取超时和请求大小限制，但脚本执行取消与 health 状态仍未纳入本轮。
 
 ## 可行性表
 
 | 功能 | 状态 | C4D 2024.5.1 是否可用 | 稳定性 | 耗时 | 副作用 | 建议 |
 |---|---|---:|---:|---:|---|---|
 | Scene Tree | PASS | 是 | 高 | 结构化整组约 2.9 ms | 无（只读） | 第一版吸收；ID 不使用名称 |
-| Object Detail | PASS | 是 | 高 | 同上 | 无（只读） | 吸收核心字段；单字段异常转 warning |
-| Scene Snapshot | PASS | 是 | 高 | 同上 | 无（只读） | 默认 shallow/scoped；排序后 hash |
+| Object Detail | PASS | 是 | 高 | 同上 | 无（只读） | 吸收核心字段；字段读取异常会使 verification 失败 |
+| Scene Snapshot | PASS | 是 | 高 | 同上 | 无（只读） | 默认 shallow，可选 detailed；排序后 hash |
 | Scene Diff | PASS | 是 | 高 | 小场景约 0.8–1.3 ms | 无 | created/deleted/rename/reparent/transform/visibility/tag/material assignment 已验证 |
 | Scene Assert | PASS | 是 | 高 | 同上 | 无（只读） | 第一版吸收；逐条隔离异常并返回 expected/actual |
 | RenderDocument Preview | PASS | 是 | 高 | 640×360 约 63–195 ms | 临时 Camera，状态已恢复 | 已吸收为按需 `--preview`，默认 Viewport Renderer |
@@ -33,7 +33,7 @@ bridge 现已统一使用 JSON，支持 request_id、duration、stdout/stderr、
 
 ## 关键实测证据
 
-- 错误反馈：故意 `NameError` 后，响应以 `ERROR` 开头，并包含 `PROBE_STDOUT`、`PROBE_STDERR` 和完整 traceback。
+- 错误反馈：故意 `NameError` 后，JSON 响应包含 `PROBE_STDOUT`、`PROBE_STDERR` 和完整 traceback，并以 `ok: false` 返回。
 - Object Tree：正确返回 Null → Cube 父子关系；重名歧义可由 GUID 规避。
 - Identity：`GetGUID()` 存在，clone 的 GUID 与原对象不同。跨保存/重开、Undo/Redo 的稳定性尚未验证。
 - Snapshot：同一临时场景连续 snapshot 的 SHA-256 相同，selection-only 变化不进入 hash 或 diff。
@@ -54,7 +54,7 @@ bridge 现已统一使用 JSON，支持 request_id、duration、stdout/stderr、
 ## 建议吸收顺序
 
 1. 已统一 bridge JSON 响应 envelope：`request_id`、`ok`、`execution_ok`、`verification_ok`、`duration_ms`、`stdout`、`stderr`、`traceback`、`result`、`warnings`。
-2. 已吸收只读的 Scene Tree、Object Detail、Snapshot、Diff 和 Assert。默认排除 selection、viewport 等易产生 hash 噪声的 UI 状态；大场景继续优先 shallow/scoped 策略。
+2. 已吸收只读的 Scene Tree、Object Detail、Snapshot、Diff 和 Assert。默认排除 selection、viewport 等易产生 hash 噪声的 UI 状态；大场景优先 shallow snapshot，按需启用 detailed。
 3. 不承诺通用 Python “返回值”。`exec` 没有自然返回值，脚本通过保留变量 `_result` 返回结构化任务数据。
 4. rollback 第一版采用显式 cleanup/compensation；若要真正事务化，应先把 C4D API 执行调度到主线程，再重新验证 Undo/Redo。
 5. preview 已使用克隆 RenderData 和 BBox camera framing，默认使用 Viewport Renderer；只有用户明确要求验证正式渲染时才选择 Standard Renderer。PNG 必须先通过亮度方差、黑白/透明比例、尺寸、hash 检测，失败时 client 返回非零退出码。

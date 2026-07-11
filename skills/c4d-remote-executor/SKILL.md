@@ -57,26 +57,26 @@ c4d.EventAdd()
 6. Run a syntax check for scripts that can compile outside C4D:
 
 ```powershell
-py -3.12 -m py_compile path\to\your_script.py
+py -3 -m py_compile path\to\your_script.py
 ```
 
 7. Send the script to C4D from the repository root:
 
 ```powershell
-py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.py
+py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.py
 ```
 
 8. If working directly inside the installed skill folder, send scripts with:
 
 ```powershell
-py -3.12 scripts\send_to_c4d.py path\to\your_script.py
+py -3 scripts\send_to_c4d.py path\to\your_script.py
 ```
 
 9. Inspect `execution_ok`, `verification_ok`, diff, assertions, and warnings. Treat only `ok: true` as an overall successful request.
 10. For version-sensitive behavior, run the bundled probe:
 
 ```powershell
-py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\probe_c4d_version.py
+py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\probe_c4d_version.py
 ```
 
 Use the returned `sdk_docs_hint` only when official SDK lookup is warranted.
@@ -84,16 +84,17 @@ Use the returned `sdk_docs_hint` only when official SDK lookup is warranted.
 For a closed-loop scene change, return task data through `_result` and add assertions or an optional preview:
 
 ```powershell
-py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --detailed --assertions rules.json --preview path\to\script.py
+py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --detailed --assertions rules.json --preview path\to\script.py
 ```
 
 Use assertions as the primary correctness signal. Use preview only when geometry, composition, visibility, or materials require visual evidence. A failed assertion or invalid preview produces `ok: false` and a nonzero client exit code.
 Preview image inspection requires Pillow in the client Python environment. Structured snapshots, diffs, and assertions do not require Pillow.
+The bridge accepts requests up to 4 MiB and applies transport read timeouts. Script execution itself is not cancellable; the client stops waiting after five minutes, but C4D may continue running the submitted script.
 
 Preview verification uses Cinema 4D's viewport renderer by default because it is intended to validate the current scene view, not final-render output. Use the Standard Renderer only when the user explicitly requests it:
 
 ```powershell
-py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --preview --preview-renderer standard path\to\script.py
+py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --preview --preview-renderer standard path\to\script.py
 ```
 
 Do not select Standard, Physical, Redshift, or third-party renderers for unfamiliar visual verification unless the user asks to validate rendered output.
