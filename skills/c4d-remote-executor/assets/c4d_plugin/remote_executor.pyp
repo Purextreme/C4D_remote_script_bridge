@@ -3,7 +3,13 @@ import socketserver
 import threading
 import traceback
 import contextlib
+import importlib.util
 import io
+import json
+import os
+import tempfile
+import time
+import uuid
 
 import c4d
 
@@ -17,6 +23,32 @@ _globals = {
     "__name__": "__c4d_remote_executor__",
     "c4d": c4d,
 }
+
+
+def load_verification_core():
+    path = os.path.join(os.path.dirname(__file__), "verification_core.py")
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location("c4d_remote_verification_core", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_verification_core = load_verification_core()
+
+
+def load_preview_core():
+    path = os.path.join(os.path.dirname(__file__), "preview_core.py")
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location("c4d_remote_preview_core", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_preview_core = load_preview_core()
 
 
 class RemoteExecutorHandler(socketserver.BaseRequestHandler):
@@ -33,8 +65,8 @@ class RemoteExecutorHandler(socketserver.BaseRequestHandler):
                 break
             chunks.append(chunk)
 
-        code = b"".join(chunks).decode("utf-8")
-        result = execute_code(code)
+        payload = b"".join(chunks).decode("utf-8")
+        result = execute_payload(payload)
         self.request.sendall(result.encode("utf-8", "replace"))
 
 
@@ -56,6 +88,84 @@ def execute_code(code):
     except Exception:
         c4d.EventAdd()
         return "ERROR\n" + stdout.getvalue() + stderr.getvalue() + traceback.format_exc()
+
+
+def execute_payload(payload):
+    if not payload.lstrip().startswith("{"):
+        return execute_code(payload)
+    try:
+        request = json.loads(payload)
+    except ValueError:
+        return execute_code(payload)
+    if not isinstance(request, dict) or "code" not in request:
+        return execute_code(payload)
+    return execute_json_request(request)
+
+
+def execute_json_request(request):
+    request_id = request.get("request_id") or str(uuid.uuid4())
+    started = time.perf_counter()
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    error = None
+    before = None
+    after = None
+    diff = None
+    assertions = None
+    preview = None
+    verify = request.get("verify") or {}
+    rules = verify.get("assertions") or []
+    detailed_rules = {"tag_exists", "material_assigned"}
+    detailed = bool(verify.get("detailed", False) or
+                    any(rule.get("type") in detailed_rules for rule in rules))
+    try:
+        _globals["_result"] = None
+        if _verification_core and verify.get("snapshot", True):
+            before = _verification_core.scene_snapshot(detailed=detailed)
+        c4d.EventAdd()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            exec(request["code"], _globals)
+        c4d.EventAdd()
+    except Exception as exc:
+        error = {
+            "type": type(exc).__name__,
+            "message": str(exc),
+            "traceback": traceback.format_exc(),
+        }
+    finally:
+        if _verification_core and verify.get("snapshot", True):
+            try:
+                after = _verification_core.scene_snapshot(detailed=detailed)
+                if before is not None:
+                    diff = _verification_core.scene_diff(before, after)
+                if rules:
+                    assertions = _verification_core.scene_assert(rules, after)
+                if verify.get("preview") and _preview_core:
+                    preview_path = os.path.join(tempfile.gettempdir(), "c4d_remote_preview_%s.png" % request_id)
+                    preview = _preview_core.render_preview(preview_path)
+            except Exception as exc:
+                if error is None:
+                    error = {"type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc()}
+    warnings = []
+    if not _verification_core:
+        warnings.append("verification_core.py is not installed")
+    if verify.get("preview") and not _preview_core:
+        warnings.append("preview_core.py is not installed")
+    verification_passed = assertions is None or assertions.get("passed", False)
+    response = {
+        "request_id": request_id,
+        "ok": error is None and verification_passed,
+        "execution_ok": error is None,
+        "verification_ok": verification_passed,
+        "duration_ms": round((time.perf_counter() - started) * 1000, 3),
+        "stdout": stdout.getvalue(),
+        "stderr": stderr.getvalue(),
+        "result": _globals.get("_result"),
+        "error": error,
+        "verification": {"before": before, "after": after, "diff": diff, "assertions": assertions, "preview": preview},
+        "warnings": warnings,
+    }
+    return json.dumps(response, ensure_ascii=False, sort_keys=True, default=str) + "\n"
 
 
 def start_server():

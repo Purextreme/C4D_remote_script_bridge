@@ -10,7 +10,7 @@ skills/c4d-remote-executor/
   agents/openai.yaml
   scripts/send_to_c4d.py
   scripts/c4d/
-  assets/c4d_plugin/remote_executor.pyp
+  assets/c4d_plugin/
   references/c4d_sdk_knowledge/
 ```
 
@@ -33,7 +33,7 @@ Copy-Item -Recurse -Force .\skills\c4d-remote-executor $env:USERPROFILE\.codex\s
 1. 在 C4D 中打开 `Edit > Preferences > Open Preferences Folder`。
 2. 进入或创建 `plugins` 目录。
 3. 在 `plugins` 中创建 `remote_executor` 文件夹。
-4. 复制 `skills/c4d-remote-executor/assets/c4d_plugin/remote_executor.pyp` 到该文件夹。
+4. 将 `skills/c4d-remote-executor/assets/c4d_plugin/` 中的三个文件全部复制到该文件夹。
 5. 重启 Cinema 4D。
 
 启动成功后，C4D 控制台会输出：
@@ -71,6 +71,20 @@ py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-exe
 ```powershell
 py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.py
 ```
+
+使用结构化执行反馈：
+
+```powershell
+py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --json path\to\your_script.py
+```
+
+脚本可给保留变量 `_result` 赋值，JSON 响应会返回该值。按需添加 scene assertions 和预览：
+
+```powershell
+py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --json --assertions rules.json --preview path\to\your_script.py
+```
+
+`--preview` 使用临时 Camera 和克隆的 Standard Renderer settings，不修改正式 RenderData；client 会拒绝全黑、全白、全透明或低方差图片，并以非零退出码报告 assertion 或图像验证失败。
 
 ## 速查表使用原则
 

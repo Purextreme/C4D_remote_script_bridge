@@ -1,0 +1,5 @@
+{
+  "rules": [
+    {"type": "object_exists", "object": "__THIS_OBJECT_MUST_NOT_EXIST__"}
+  ]
+}

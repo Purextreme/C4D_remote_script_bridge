@@ -12,7 +12,7 @@ Use this self-contained skill to send Python scripts from Codex to a running Cin
 ## Skill Resources
 
 - Client: `scripts/send_to_c4d.py`
-- C4D plugin asset: `assets/c4d_plugin/remote_executor.pyp`
+- C4D plugin assets: `assets/c4d_plugin/` (install all files together in one plugin folder)
 - Reusable C4D scripts: `scripts/c4d/`
 - SDK cheatsheet: `references/c4d_sdk_knowledge/`
 - SDK index: `references/c4d_sdk_knowledge/index.json`
@@ -38,7 +38,7 @@ The bridge executes submitted files with `exec(code, globals_dict)`, so do not r
 
 ## Workflow
 
-1. Assume Cinema 4D must already be open and `remote_executor.pyp` must be installed and loaded.
+1. Assume Cinema 4D must already be open and all files from `assets/c4d_plugin/` must be installed together in one plugin folder and loaded.
 2. Use the cheatsheet lookup policy above to gather only the needed API/recipe context.
 3. Create or edit a task-specific script in a suitable workspace path.
 4. Keep scripts small, focused, and repeatable.
@@ -72,7 +72,7 @@ py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.p
 py -3.12 scripts\send_to_c4d.py path\to\your_script.py
 ```
 
-9. Treat `OK` as successful bridge execution. If the client prints `ERROR` with traceback, fix the C4D Python script and send it again.
+9. Treat `OK` as successful legacy bridge execution. For scene-changing work, prefer `--json` and inspect `execution_ok`, `verification_ok`, diff, assertions, and warnings.
 10. For version-sensitive behavior, run the bundled probe:
 
 ```powershell
@@ -80,6 +80,14 @@ py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-exe
 ```
 
 Use the returned `sdk_docs_hint` only when official SDK lookup is warranted.
+
+For a closed-loop scene change, return task data through `_result` and add assertions or an optional preview:
+
+```powershell
+py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --json --detailed --assertions rules.json --preview path\to\script.py
+```
+
+Use assertions as the primary correctness signal. Use preview only when geometry, composition, visibility, or materials require visual evidence. A failed assertion or invalid preview produces `ok: false` and a nonzero client exit code.
 
 ## Verification Rules
 

@@ -1,0 +1,16 @@
+import c4d
+
+doc = c4d.documents.GetActiveDocument()
+group = c4d.BaseObject(c4d.Onull)
+group.SetName("__VERIFY_E2E_GROUP__")
+doc.InsertObject(group)
+cube = c4d.BaseObject(c4d.Ocube)
+cube.SetName("__VERIFY_E2E_CUBE__")
+cube.SetRelPos(c4d.Vector(10, 0, 0))
+doc.InsertObject(cube, group)
+material = c4d.BaseMaterial(c4d.Mmaterial)
+material.SetName("__VERIFY_E2E_MATERIAL__")
+doc.InsertMaterial(material)
+tag = cube.MakeTag(c4d.Ttexture)
+tag.SetMaterial(material)
+c4d.EventAdd()

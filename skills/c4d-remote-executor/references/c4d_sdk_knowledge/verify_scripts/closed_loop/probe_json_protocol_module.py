@@ -1,0 +1,21 @@
+import json
+
+
+plugin_path = r"D:\YANQ\C4D_remote_script_bridge\skills\c4d-remote-executor\assets\c4d_plugin\remote_executor.pyp"
+namespace = {"__file__": plugin_path, "__name__": "c4d_remote_executor_probe"}
+with open(plugin_path, "r", encoding="utf-8") as handle:
+    exec(compile(handle.read(), plugin_path, "exec"), namespace)
+
+response = namespace["execute_json_request"]({
+    "request_id": "protocol-probe",
+    "code": "print('JSON_PROTOCOL_STDOUT')\n_result = {'value': 42}",
+    "verify": {"snapshot": True, "detailed": False, "assertions": [{"type": "object_count", "expected": 0}]},
+})
+payload = json.loads(response)
+assert payload["request_id"] == "protocol-probe"
+assert payload["ok"] is True
+assert payload["stdout"] == "JSON_PROTOCOL_STDOUT\n"
+assert payload["result"] == {"value": 42}
+assert payload["verification"]["assertions"]["passed"] is True
+assert payload["verification"]["before"]["scene_hash"] == payload["verification"]["after"]["scene_hash"]
+print(json.dumps({"ok": True, "test": "json_protocol_module", "result": payload}, sort_keys=True))

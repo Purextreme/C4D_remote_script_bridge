@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {"type": "object_count", "expected": 6},
+    {"type": "object_exists", "object": "__VERIFY_COMPLEX_ROOT__"},
+    {"type": "child_count", "object": "__VERIFY_COMPLEX_ROOT__", "expected": 3},
+    {"type": "parent_is", "object": "__VERIFY_SPHERE__", "expected": "__VERIFY_COMPLEX_ROOT__"},
+    {"type": "position_close", "object": "__VERIFY_SPHERE__", "expected": [0, 60, 0]},
+    {"type": "tag_exists", "object": "__VERIFY_SPHERE__", "expected": "Phong"},
+    {"type": "material_assigned", "object": "__VERIFY_SPHERE__", "expected": "__VERIFY_BLUE_MATERIAL__"}
+  ]
+}

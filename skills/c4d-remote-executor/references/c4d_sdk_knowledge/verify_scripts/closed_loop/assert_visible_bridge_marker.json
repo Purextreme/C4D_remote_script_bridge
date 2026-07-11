@@ -1,0 +1,6 @@
+{
+  "rules": [
+    {"type": "object_exists", "name": "Bridge_Verification_Visible", "expected": true},
+    {"type": "child_count", "object": "Bridge_Verification_Visible", "expected": 3}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "rules": [
+    {"type": "object_count", "expected": 0},
+    {"type": "object_not_exists", "name": "__VERIFY_MISSING__", "expected": true}
+  ]
+}

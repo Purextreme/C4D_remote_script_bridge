@@ -1,0 +1,9 @@
+{
+  "rules": [
+    {"type": "object_exists", "object": "__VERIFY_SPHERE_RENAMED__"},
+    {"type": "object_not_exists", "object": "__VERIFY_SPHERE__"},
+    {"type": "parent_is", "object": "__VERIFY_CYLINDER__", "expected": "__VERIFY_CUBE__"},
+    {"type": "position_close", "object": "__VERIFY_CUBE__", "expected": [-220, 40, 30]},
+    {"type": "visibility_is", "object": "__VERIFY_CUBE__", "channel": "render_visibility", "expected": 1}
+  ]
+}
