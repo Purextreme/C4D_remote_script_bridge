@@ -19,10 +19,11 @@ PORT = 4567
 
 _server = None
 _server_thread = None
-_globals = {
-    "__name__": "__c4d_remote_executor__",
-    "c4d": c4d,
-}
+_execution_lock = threading.Lock()
+
+
+def execution_globals():
+    return {"__name__": "__c4d_remote_executor__", "c4d": c4d, "_result": None}
 
 
 def load_verification_core():
@@ -35,7 +36,12 @@ def load_verification_core():
     return module
 
 
-_verification_core = load_verification_core()
+try:
+    _verification_core = load_verification_core()
+except Exception:
+    _verification_core = None
+    print("C4D Remote Executor could not load verification_core.py:")
+    print(traceback.format_exc())
 
 
 def load_preview_core():
@@ -48,7 +54,12 @@ def load_preview_core():
     return module
 
 
-_preview_core = load_preview_core()
+try:
+    _preview_core = load_preview_core()
+except Exception:
+    _preview_core = None
+    print("C4D Remote Executor could not load preview_core.py:")
+    print(traceback.format_exc())
 
 
 class RemoteExecutorHandler(socketserver.BaseRequestHandler):
@@ -65,8 +76,12 @@ class RemoteExecutorHandler(socketserver.BaseRequestHandler):
                 break
             chunks.append(chunk)
 
-        payload = b"".join(chunks).decode("utf-8")
-        result = execute_payload(payload)
+        try:
+            payload = b"".join(chunks).decode("utf-8")
+            with _execution_lock:
+                result = execute_payload(payload)
+        except Exception as exc:
+            result = error_response("HandlerError", str(exc), traceback.format_exc())
         self.request.sendall(result.encode("utf-8", "replace"))
 
 
@@ -76,30 +91,32 @@ class LocalThreadingTCPServer(socketserver.ThreadingTCPServer):
     address_family = socket.AF_INET
 
 
-def execute_code(code):
-    stdout = io.StringIO()
-    stderr = io.StringIO()
-    try:
-        c4d.EventAdd()
-        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            exec(code, _globals)
-        c4d.EventAdd()
-        return "OK\n" + stdout.getvalue() + stderr.getvalue()
-    except Exception:
-        c4d.EventAdd()
-        return "ERROR\n" + stdout.getvalue() + stderr.getvalue() + traceback.format_exc()
-
-
 def execute_payload(payload):
-    if not payload.lstrip().startswith("{"):
-        return execute_code(payload)
     try:
         request = json.loads(payload)
-    except ValueError:
-        return execute_code(payload)
-    if not isinstance(request, dict) or "code" not in request:
-        return execute_code(payload)
+    except ValueError as exc:
+        return protocol_error("invalid JSON: %s" % exc)
+    if not isinstance(request, dict):
+        return protocol_error("request must be a JSON object")
+    if "code" not in request:
+        return protocol_error("request must contain code")
     return execute_json_request(request)
+
+
+def protocol_error(message):
+    return error_response("ProtocolError", message)
+
+
+def error_response(error_type, message, traceback_text=None):
+    error = {"type": error_type, "message": message, "traceback": traceback_text}
+    response = {
+        "request_id": None, "ok": False, "execution_ok": False, "verification_ok": False,
+        "duration_ms": 0.0, "stdout": "", "stderr": "", "result": None, "error": error,
+        "verification_error": None,
+        "verification": {"before": None, "after": None, "diff": None, "assertions": None, "preview": None},
+        "warnings": [],
+    }
+    return json.dumps(response, ensure_ascii=False, sort_keys=True) + "\n"
 
 
 def execute_json_request(request):
@@ -107,61 +124,85 @@ def execute_json_request(request):
     started = time.perf_counter()
     stdout = io.StringIO()
     stderr = io.StringIO()
-    error = None
+    execution_error = None
+    verification_error = None
     before = None
     after = None
     diff = None
     assertions = None
     preview = None
-    verify = request.get("verify") or {}
-    rules = verify.get("assertions") or []
-    detailed_rules = {"tag_exists", "material_assigned"}
-    detailed = bool(verify.get("detailed", False) or
-                    any(rule.get("type") in detailed_rules for rule in rules))
+    verify = {}
+    rules = []
+    detailed = False
+    snapshot_requested = False
+    namespace = execution_globals()
     try:
-        _globals["_result"] = None
-        if _verification_core and verify.get("snapshot", True):
+        code = request["code"]
+        if not isinstance(code, str):
+            raise TypeError("request code must be a string")
+        verify = request.get("verify") or {}
+        if not isinstance(verify, dict):
+            raise TypeError("request verify must be an object")
+        rules = verify.get("assertions") or []
+        if not isinstance(rules, list) or not all(isinstance(rule, dict) for rule in rules):
+            raise TypeError("verify assertions must be an array of objects")
+        snapshot_requested = bool(verify.get("snapshot", True) or rules)
+        detailed_rules = {"tag_exists", "material_assigned"}
+        detailed = bool(verify.get("detailed", False) or
+                        any(rule.get("type") in detailed_rules for rule in rules))
+        if _verification_core and snapshot_requested:
             before = _verification_core.scene_snapshot(detailed=detailed)
         c4d.EventAdd()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            exec(request["code"], _globals)
+            exec(code, namespace)
         c4d.EventAdd()
     except Exception as exc:
-        error = {
+        execution_error = {
             "type": type(exc).__name__,
             "message": str(exc),
             "traceback": traceback.format_exc(),
         }
     finally:
-        if _verification_core and verify.get("snapshot", True):
+        if _verification_core and snapshot_requested:
             try:
                 after = _verification_core.scene_snapshot(detailed=detailed)
                 if before is not None:
                     diff = _verification_core.scene_diff(before, after)
                 if rules:
                     assertions = _verification_core.scene_assert(rules, after)
-                if verify.get("preview") and _preview_core:
-                    preview_path = os.path.join(tempfile.gettempdir(), "c4d_remote_preview_%s.png" % request_id)
-                    preview = _preview_core.render_preview(preview_path)
             except Exception as exc:
-                if error is None:
-                    error = {"type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc()}
+                verification_error = {
+                    "type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc()
+                }
+        if verify.get("preview") and _preview_core and execution_error is None and verification_error is None:
+            try:
+                preview_name = "c4d_remote_preview_%s.png" % uuid.uuid4()
+                preview = _preview_core.render_preview(os.path.join(tempfile.gettempdir(), preview_name))
+            except Exception as exc:
+                verification_error = {
+                    "type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc()
+                }
     warnings = []
     if not _verification_core:
         warnings.append("verification_core.py is not installed")
     if verify.get("preview") and not _preview_core:
         warnings.append("preview_core.py is not installed")
-    verification_passed = assertions is None or assertions.get("passed", False)
+    verification_unavailable = (snapshot_requested and not _verification_core or
+                                verify.get("preview") and not _preview_core)
+    verification_passed = (verification_error is None and not verification_unavailable and
+                           (assertions is None or assertions.get("passed", False)))
+    error = execution_error or verification_error
     response = {
         "request_id": request_id,
         "ok": error is None and verification_passed,
-        "execution_ok": error is None,
+        "execution_ok": execution_error is None,
         "verification_ok": verification_passed,
         "duration_ms": round((time.perf_counter() - started) * 1000, 3),
         "stdout": stdout.getvalue(),
         "stderr": stderr.getvalue(),
-        "result": _globals.get("_result"),
+        "result": namespace.get("_result"),
         "error": error,
+        "verification_error": verification_error,
         "verification": {"before": before, "after": after, "diff": diff, "assertions": assertions, "preview": preview},
         "warnings": warnings,
     }

@@ -1,9 +1,11 @@
 import importlib.util
 import json
+import os
 import time
 import c4d
 
-path = r"C:\Users\PURE\AppData\Roaming\Maxon\Maxon Cinema 4D 2024_A5DBFF93\plugins\verification_core.py"
+path = os.path.join(os.path.dirname(c4d.storage.GeGetC4DPath(c4d.C4D_PATH_PREFS)),
+                    "plugins", "remote_executor", "verification_core.py")
 spec = importlib.util.spec_from_file_location("verification_core_perf", path)
 core = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(core)

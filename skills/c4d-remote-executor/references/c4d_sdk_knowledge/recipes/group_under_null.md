@@ -30,8 +30,10 @@ def main():
     doc.AddUndo(c4d.UNDOTYPE_NEWOBJ, null)
 
     for obj in sel:
+        global_matrix = obj.GetMg()
         doc.AddUndo(c4d.UNDOTYPE_HIERARCHY_PSR, obj)
         obj.InsertUnder(null)
+        obj.SetMg(global_matrix)
 
     doc.EndUndo()
     c4d.EventAdd()
@@ -44,3 +46,4 @@ main()
 - `GETACTIVEOBJECTFLAGS_0 == 0`，verified in C4D 2024.5.1
 - 多选返回数量正常，但返回顺序可能是后选对象优先；不要依赖顺序。
 - 层级变更使用 `UNDOTYPE_HIERARCHY_PSR`
+- `InsertUnder()` 保留 local matrix 而不是 global matrix。分组后要保持对象世界位置时，先保存 `GetMg()`，插入后再 `SetMg()`；verified in C4D 2024.5.1。

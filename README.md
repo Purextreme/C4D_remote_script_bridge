@@ -52,13 +52,7 @@ C4D Remote Executor listening on 127.0.0.1:4567
 py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\test_create_cube.py
 ```
 
-成功时终端会打印：
-
-```text
-OK
-```
-
-C4D 当前场景中会创建一个 Cube，名称为 `Remote_Test_Cube`。
+成功时终端会打印包含 `ok: true`、scene snapshot 和 diff 的 JSON；C4D 当前场景中会创建一个名称为 `Remote_Test_Cube` 的 Cube。
 
 运行版本探针：
 
@@ -72,19 +66,14 @@ py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-exe
 py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.py
 ```
 
-使用结构化执行反馈：
-
-```powershell
-py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --json path\to\your_script.py
-```
-
 脚本可给保留变量 `_result` 赋值，JSON 响应会返回该值。按需添加 scene assertions 和预览：
 
 ```powershell
-py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --json --assertions rules.json --preview path\to\your_script.py
+py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --assertions rules.json --preview path\to\your_script.py
 ```
 
 `--preview` 使用临时 Camera 和克隆的 Standard Renderer settings，不修改正式 RenderData；client 会拒绝全黑、全白、全透明或低方差图片，并以非零退出码报告 assertion 或图像验证失败。
+图像检查按需依赖 `Pillow`（`py -3.12 -m pip install Pillow`）；不使用 `--preview` 时不需要该依赖。
 
 ## 速查表使用原则
 

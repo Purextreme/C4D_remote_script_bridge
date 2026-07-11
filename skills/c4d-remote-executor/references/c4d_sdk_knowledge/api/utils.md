@@ -17,7 +17,7 @@ result = c4d.utils.SendModelingCommand(
 )
 ```
 - **来源**：https://developers.maxon.net/docs/py/2024_4_0a/modules/c4d.utils/index.html#c4d.utils.SendModelingCommand
-- **注意**：必须在主线程调用；某些命令如 MCOMMAND_JOIN 必须传 doc 参数
+- **注意**：必须在主线程调用；某些命令如 MCOMMAND_JOIN 必须传 doc 参数。当前 remote bridge 在 socket worker thread 执行脚本，因此不要用它直接对活动文档调用 `SendModelingCommand`；应改用临时文档，或先实现主线程调度。
 
 ## c4d.utils.DegToRad(d) / c4d.utils.RadToDeg(r)
 

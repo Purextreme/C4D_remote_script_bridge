@@ -51,7 +51,7 @@ parent = obj.GetUp()       # 父对象
 doc.AddUndo(c4d.UNDOTYPE_DELETEOBJ, obj)
 obj.Remove()
 ```
-- **注意**：移除前必须 AddUndo；移除后对象内存会被释放
+- **注意**：需要支持用户撤销时，应在移除前调用 `AddUndo`；`Remove()` 只将节点移出层级，仍持有 Python 引用时可再次插入。
 
 ## obj.InsertUnder(parent)
 
@@ -61,6 +61,7 @@ obj.Remove()
 doc.AddUndo(c4d.UNDOTYPE_HIERARCHY_PSR, obj)
 obj.InsertUnder(parent)
 ```
+- **注意**：`InsertUnder()` 会保留 local matrix，父对象有变换时对象的世界位置会改变。要保持世界位置，应在变更前保存 `GetMg()` 并在插入后恢复 `SetMg()`；verified in C4D 2024.5.1。
 
 ## obj.GetMp()
 

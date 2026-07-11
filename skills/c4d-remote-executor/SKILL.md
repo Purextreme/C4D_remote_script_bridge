@@ -34,7 +34,7 @@ Before writing a C4D script, use the bundled cheatsheet as the first source of A
 
 ## Script Execution Caveat
 
-The bridge executes submitted files with `exec(code, globals_dict)`, so do not rely on `if __name__ == "__main__"` to run task logic. Define helper functions if useful, but call the entry point at top level, for example `main()`. An `OK` response proves the submitted code executed without raising; it does not prove a guarded `main()` body ran.
+The bridge executes each submitted file in a fresh namespace with `__name__ == "__c4d_remote_executor__"`. Do not rely on an `if __name__ == "__main__"` guard; define helpers if useful, but call the entry point at top level, for example `main()`.
 
 ## Workflow
 
@@ -72,7 +72,7 @@ py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.p
 py -3.12 scripts\send_to_c4d.py path\to\your_script.py
 ```
 
-9. Treat `OK` as successful legacy bridge execution. For scene-changing work, prefer `--json` and inspect `execution_ok`, `verification_ok`, diff, assertions, and warnings.
+9. Inspect `execution_ok`, `verification_ok`, diff, assertions, and warnings. Treat only `ok: true` as an overall successful request.
 10. For version-sensitive behavior, run the bundled probe:
 
 ```powershell
@@ -84,10 +84,11 @@ Use the returned `sdk_docs_hint` only when official SDK lookup is warranted.
 For a closed-loop scene change, return task data through `_result` and add assertions or an optional preview:
 
 ```powershell
-py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --json --detailed --assertions rules.json --preview path\to\script.py
+py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --detailed --assertions rules.json --preview path\to\script.py
 ```
 
 Use assertions as the primary correctness signal. Use preview only when geometry, composition, visibility, or materials require visual evidence. A failed assertion or invalid preview produces `ok: false` and a nonzero client exit code.
+Preview image inspection requires Pillow in the client Python environment. Structured snapshots, diffs, and assertions do not require Pillow.
 
 ## Verification Rules
 
@@ -108,5 +109,6 @@ Use assertions as the primary correctness signal. Use preview only when geometry
 
 - The bridge is local-only. Do not suggest exposing it to a network unless the user explicitly requests a security review and accepts the risk.
 - Avoid long-running scripts unless the user expects C4D to be busy.
+- The current bridge serializes requests but executes them on a socket worker thread. Do not allocate/deallocate active-document elements through APIs that explicitly require C4D's main thread, especially `SendModelingCommand`; use a dummy document or a verified main-thread path.
 - For destructive actions, make the operation narrow and use undo when practical.
 - If connection fails, ask whether Cinema 4D is open and whether the plugin console shows `C4D Remote Executor listening on 127.0.0.1:4567`.

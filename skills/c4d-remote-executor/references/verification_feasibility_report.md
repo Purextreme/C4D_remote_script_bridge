@@ -10,7 +10,7 @@
 
 结构化验证是当前最成熟、成本最低的路径。实测 Scene Tree/Object Detail 核心字段、稳定 snapshot hash、完整 diff、逐条 assertion 均可工作。视觉链路已使用 BBox framing、临时 Camera、克隆 RenderData 和 client 图像有效性检测完成闭环。
 
-bridge 现已支持统一 JSON、request_id、duration、stdout/stderr、traceback、result、diff、assertions 和 preview，同时保留旧文本协议。`doc.DoUndo()` 在当前 worker thread 中返回 `false`，不能把 Undo 当成可靠自动 rollback。timeout/health 状态仍未纳入本轮。
+bridge 现已统一使用 JSON，支持 request_id、duration、stdout/stderr、traceback、result、diff、assertions 和 preview。`doc.DoUndo()` 在当前 worker thread 中返回 `false`，不能把 Undo 当成可靠自动 rollback。timeout/health 状态仍未纳入本轮。
 
 ## 可行性表
 
@@ -46,14 +46,16 @@ bridge 现已支持统一 JSON、request_id、duration、stdout/stderr、traceba
 - 复杂场景闭环：Null 层级、Cube/Sphere/Cylinder、Plane、Light、Material 和 tags 共 6 个对象；创建 + assertions + 640×360 preview 约 339 ms。随后 rename/reparent/transform/render visibility diff 全部通过。
 - 负样本：错误 reparent 与故意不存在对象均产生 `execution_ok: true`、`verification_ok: false`、`ok: false` 和 client 退出码 1；修正 probe 后通过。
 - selection-only 变化保持 scene hash 不变且 diff 为空；preview 前后的 selection、camera、renderer、resolution、output path 和 frame 全部恢复。
+- 最终传输层回归：非法 JSON 返回结构化 `ProtocolError`；每次执行使用 fresh namespace；两个并发请求被 execution lock 串行化，stdout 无交叉污染。
+- 可移植性回归：项目内无用户目录、盘符、C4D profile ID 等绝对路径；probes 通过 `C4D_PATH_PREFS` 动态定位已安装插件。
 - Shallow snapshot 性能：10/100/1000/5000 对象约 0.35/3.1/28/133 ms；JSON 约 3 KB/29 KB/289 KB/1.45 MB。
 - Rollback：活动空文档中创建一个测试 Cube 后，`doc.DoUndo()` 返回 `false` 且对象仍存在；清理 probe 已删除该对象。
 
 ## 建议吸收顺序
 
-1. 已改造 bridge 响应 envelope：`request_id`、`ok`、`execution_ok`、`verification_ok`、`duration_ms`、`stdout`、`stderr`、`traceback`、`result`、`warnings`，并保留旧文本协议兼容层。
+1. 已统一 bridge JSON 响应 envelope：`request_id`、`ok`、`execution_ok`、`verification_ok`、`duration_ms`、`stdout`、`stderr`、`traceback`、`result`、`warnings`。
 2. 已吸收只读的 Scene Tree、Object Detail、Snapshot、Diff 和 Assert。默认排除 selection、viewport 等易产生 hash 噪声的 UI 状态；大场景继续优先 shallow/scoped 策略。
-3. 不承诺通用 Python “返回值”。`exec` 没有自然返回值；应约定脚本写入一个保留结果槽，或新增 JSON request/response 协议。
+3. 不承诺通用 Python “返回值”。`exec` 没有自然返回值，脚本通过保留变量 `_result` 返回结构化任务数据。
 4. rollback 第一版采用显式 cleanup/compensation；若要真正事务化，应先把 C4D API 执行调度到主线程，再重新验证 Undo/Redo。
 5. preview 已使用克隆 RenderData 和 BBox camera framing；PNG 必须先通过亮度方差、黑白/透明比例、尺寸、hash 检测，失败时 client 返回非零退出码。
 

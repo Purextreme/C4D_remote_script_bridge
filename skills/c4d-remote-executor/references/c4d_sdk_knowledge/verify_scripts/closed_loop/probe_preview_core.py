@@ -3,7 +3,10 @@ import json
 import os
 import tempfile
 
-path = r"D:\YANQ\C4D_remote_script_bridge\skills\c4d-remote-executor\assets\c4d_plugin\preview_core.py"
+import c4d
+
+path = os.path.join(os.path.dirname(c4d.storage.GeGetC4DPath(c4d.C4D_PATH_PREFS)),
+                    "plugins", "remote_executor", "preview_core.py")
 spec = importlib.util.spec_from_file_location("c4d_remote_preview_core", path)
 preview = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(preview)

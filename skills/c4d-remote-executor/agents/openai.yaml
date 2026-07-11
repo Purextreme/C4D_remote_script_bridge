@@ -1,4 +1,4 @@
 interface:
   display_name: "C4D Remote Executor"
-  short_description: "Operate Cinema 4D through a self-contained local bridge skill"
-  default_prompt: "Use $c4d-remote-executor to create or edit objects in Cinema 4D through the local bridge, reading the bundled SDK cheatsheet first and checking official Maxon SDK docs only for unresolved API issues."
+  short_description: "Operate and verify Cinema 4D through a local bridge"
+  default_prompt: "Use $c4d-remote-executor to create or edit a Cinema 4D scene through the local bridge, consult the bundled SDK cheatsheet, and verify the result with structured feedback."

@@ -1,7 +1,11 @@
 import json
+import os
+
+import c4d
 
 
-plugin_path = r"D:\YANQ\C4D_remote_script_bridge\skills\c4d-remote-executor\assets\c4d_plugin\remote_executor.pyp"
+plugin_path = os.path.join(os.path.dirname(c4d.storage.GeGetC4DPath(c4d.C4D_PATH_PREFS)),
+                           "plugins", "remote_executor", "remote_executor.pyp")
 namespace = {"__file__": plugin_path, "__name__": "c4d_remote_executor_probe"}
 with open(plugin_path, "r", encoding="utf-8") as handle:
     exec(compile(handle.read(), plugin_path, "exec"), namespace)

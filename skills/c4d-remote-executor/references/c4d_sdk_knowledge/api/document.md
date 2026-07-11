@@ -8,7 +8,7 @@
 - **用途**：获取当前活动文档
 - **写法**：`doc = c4d.documents.GetActiveDocument()`
 - **来源**：https://developers.maxon.net/docs/py/2024_4_0a/modules/c4d.documents/index.html#c4d.documents.GetActiveDocument
-- **注意**：脚本环境中也可直接用内置变量 `doc`
+- **注意**：C4D Script Manager 通常提供内置变量 `doc`；本 remote bridge 不提供，bridge 脚本应显式调用 `GetActiveDocument()`。
 
 ## doc.StartUndo() / doc.EndUndo()
 
@@ -20,7 +20,7 @@ doc.StartUndo()
 doc.EndUndo()
 ```
 - **来源**：https://developers.maxon.net/docs/py/2024_4_0a/modules/c4d.documents/BaseDocument/index.html#BaseDocument.StartUndo
-- **注意**：必须成对调用；EndUndo 前必须有 AddUndo
+- **注意**：必须成对调用；只有实际变更需要撤销时才添加对应的 `AddUndo`
 
 ## doc.AddUndo(type, data)
 
