@@ -15,6 +15,10 @@
     "keywords": ["create", "BaseObject", "Onull", "Ocube", "Oplane", "Osphere", "Ocylinder", "Otorus", "新建", "创建对象", "InsertObject"],
     "files": ["api/object.md", "api/constants.md", "recipes/create_null.md"]
   },
+  "spline": {
+    "keywords": ["spline", "SplineObject", "closed spline", "Close Spline", "SPLINEOBJECT_CLOSED", "SetSegment", "IsClosed", "样条", "闭合样条"],
+    "files": ["api/spline.md"]
+  },
   "transform": {
     "keywords": ["position", "rotation", "scale", "位置", "旋转", "缩放", "SetRelPos", "GetRelPos", "SetRelRot", "SetRelScale", "PSR"],
     "files": ["api/transform.md", "recipes/transform_object.md"]
