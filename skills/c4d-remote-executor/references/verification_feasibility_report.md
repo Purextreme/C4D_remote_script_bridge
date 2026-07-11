@@ -6,7 +6,7 @@
 
 ## 结论
 
-建议吸收的第一版架构是：**统一执行反馈 + scoped snapshot/diff + assertions + 按需 preview**。
+建议吸收的第一版架构是：**统一执行反馈 + scoped snapshot/diff + assertions + 按需 viewport preview**。
 
 结构化验证是当前最成熟、成本最低的路径。实测 Scene Tree/Object Detail 核心字段、稳定 snapshot hash、完整 diff、逐条 assertion 均可工作。视觉链路已使用 BBox framing、临时 Camera、克隆 RenderData 和 client 图像有效性检测完成闭环。
 
@@ -21,7 +21,7 @@ bridge 现已统一使用 JSON，支持 request_id、duration、stdout/stderr、
 | Scene Snapshot | PASS | 是 | 高 | 同上 | 无（只读） | 默认 shallow/scoped；排序后 hash |
 | Scene Diff | PASS | 是 | 高 | 小场景约 0.8–1.3 ms | 无 | created/deleted/rename/reparent/transform/visibility/tag/material assignment 已验证 |
 | Scene Assert | PASS | 是 | 高 | 同上 | 无（只读） | 第一版吸收；逐条隔离异常并返回 expected/actual |
-| RenderDocument Preview | PASS | 是 | 高 | 640×360 约 63–195 ms | 临时 Camera，状态已恢复 | 已吸收为按需 `--preview` |
+| RenderDocument Preview | PASS | 是 | 高 | 640×360 约 63–195 ms | 临时 Camera，状态已恢复 | 已吸收为按需 `--preview`，默认 Viewport Renderer |
 | GetDocPreviewBitmap | NOT_SUPPORTED | 未实测 | 未知 | 未测 | 未知 | 暂不吸收，优先级低 |
 | CallCommand Frame All | NOT_SUPPORTED | 未实测 | 未知 | 未测 | 可能改变 viewport | 当前 bridge 是 worker thread，不建议作为核心路径 |
 | CallCommand Frame Selected | NOT_SUPPORTED | 未实测 | 未知 | 未测 | 可能改变 selection/viewport | 同上 |
@@ -57,14 +57,14 @@ bridge 现已统一使用 JSON，支持 request_id、duration、stdout/stderr、
 2. 已吸收只读的 Scene Tree、Object Detail、Snapshot、Diff 和 Assert。默认排除 selection、viewport 等易产生 hash 噪声的 UI 状态；大场景继续优先 shallow/scoped 策略。
 3. 不承诺通用 Python “返回值”。`exec` 没有自然返回值，脚本通过保留变量 `_result` 返回结构化任务数据。
 4. rollback 第一版采用显式 cleanup/compensation；若要真正事务化，应先把 C4D API 执行调度到主线程，再重新验证 Undo/Redo。
-5. preview 已使用克隆 RenderData 和 BBox camera framing；PNG 必须先通过亮度方差、黑白/透明比例、尺寸、hash 检测，失败时 client 返回非零退出码。
+5. preview 已使用克隆 RenderData 和 BBox camera framing，默认使用 Viewport Renderer；只有用户明确要求验证正式渲染时才选择 Standard Renderer。PNG 必须先通过亮度方差、黑白/透明比例、尺寸、hash 检测，失败时 client 返回非零退出码。
 
 ## 尚未完成、不能宣称已验证的项目
 
 - 关键帧/User Data、generator/deform cache 的语义级 diff。
 - GUID 跨保存重开与 Undo/Redo 稳定性。
 - Redshift/Octane 材质和 renderer。
-- Render Queue、viewport、正式 RenderData 的完整前后状态 diff。
+- Render Queue、正式 RenderData 的完整前后状态 diff。
 - 四视图、contact sheet、自动视觉修正闭环。
 
 这些项目适合下一轮继续作为独立 probes，不应阻塞先吸收结构化 P0 能力。

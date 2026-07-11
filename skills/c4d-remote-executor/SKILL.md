@@ -90,6 +90,14 @@ py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --detailed --assertio
 Use assertions as the primary correctness signal. Use preview only when geometry, composition, visibility, or materials require visual evidence. A failed assertion or invalid preview produces `ok: false` and a nonzero client exit code.
 Preview image inspection requires Pillow in the client Python environment. Structured snapshots, diffs, and assertions do not require Pillow.
 
+Preview verification uses Cinema 4D's viewport renderer by default because it is intended to validate the current scene view, not final-render output. Use the Standard Renderer only when the user explicitly requests it:
+
+```powershell
+py -3.12 skills\c4d-remote-executor\scripts\send_to_c4d.py --preview --preview-renderer standard path\to\script.py
+```
+
+Do not select Standard, Physical, Redshift, or third-party renderers for unfamiliar visual verification unless the user asks to validate rendered output.
+
 ## Verification Rules
 
 - If an API is listed in `pending_verify.md`, write a small verification script before using it in production-style scene scripts.

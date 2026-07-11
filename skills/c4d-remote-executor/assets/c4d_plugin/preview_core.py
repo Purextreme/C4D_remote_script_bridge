@@ -56,8 +56,8 @@ def _camera_matrix(position, target):
     return c4d.Matrix(position, x_axis, y_axis, z_axis)
 
 
-def render_preview(path, objects=None, width=640, height=360, margin=1.25):
-    """Render a framed Standard Renderer preview and restore document UI state."""
+def render_preview(path, objects=None, width=640, height=360, margin=1.25, renderer="viewport"):
+    """Render a framed preview and restore document UI state."""
     started = time.perf_counter()
     doc = c4d.documents.GetActiveDocument()
     objects = list(objects or _walk(doc.GetFirstObject()))
@@ -81,8 +81,14 @@ def render_preview(path, objects=None, width=640, height=360, margin=1.25):
         camera.SetMg(_camera_matrix(position, center))
         base_draw.SetSceneCamera(camera)
 
+        render_engines = {
+            "viewport": c4d.RDATA_RENDERENGINE_PREVIEWHARDWARE,
+            "standard": c4d.RDATA_RENDERENGINE_STANDARD,
+        }
+        if renderer not in render_engines:
+            raise ValueError("unsupported preview renderer: %s" % renderer)
         settings = doc.GetActiveRenderData().GetDataInstance().GetClone(c4d.COPYFLAGS_NONE)
-        settings[c4d.RDATA_RENDERENGINE] = c4d.RDATA_RENDERENGINE_STANDARD
+        settings[c4d.RDATA_RENDERENGINE] = render_engines[renderer]
         settings[c4d.RDATA_XRES] = width
         settings[c4d.RDATA_YRES] = height
         bitmap = c4d.bitmaps.BaseBitmap()
@@ -97,6 +103,7 @@ def render_preview(path, objects=None, width=640, height=360, margin=1.25):
             "path": os.path.abspath(path), "width": width, "height": height,
             "file_size": os.path.getsize(path), "duration_ms": round((time.perf_counter() - started) * 1000, 3),
             "bitmap_init": init_result, "render_result": render_result, "save_result": save_result,
+            "renderer": renderer,
             "center": [center.x, center.y, center.z], "radius": [radius.x, radius.y, radius.z],
             "camera_position": [position.x, position.y, position.z],
         }

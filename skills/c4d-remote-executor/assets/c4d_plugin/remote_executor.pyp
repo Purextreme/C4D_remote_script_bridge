@@ -143,6 +143,9 @@ def execute_json_request(request):
         verify = request.get("verify") or {}
         if not isinstance(verify, dict):
             raise TypeError("request verify must be an object")
+        preview_renderer = verify.get("preview", False)
+        if preview_renderer not in (False, "viewport", "standard"):
+            raise ValueError("verify preview must be false, 'viewport', or 'standard'")
         rules = verify.get("assertions") or []
         if not isinstance(rules, list) or not all(isinstance(rule, dict) for rule in rules):
             raise TypeError("verify assertions must be an array of objects")
@@ -177,7 +180,9 @@ def execute_json_request(request):
         if verify.get("preview") and _preview_core and execution_error is None and verification_error is None:
             try:
                 preview_name = "c4d_remote_preview_%s.png" % uuid.uuid4()
-                preview = _preview_core.render_preview(os.path.join(tempfile.gettempdir(), preview_name))
+                preview = _preview_core.render_preview(
+                    os.path.join(tempfile.gettempdir(), preview_name), renderer=preview_renderer
+                )
             except Exception as exc:
                 verification_error = {
                     "type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc()

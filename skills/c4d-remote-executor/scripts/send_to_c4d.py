@@ -10,12 +10,18 @@ HOST = "127.0.0.1"
 PORT = 4567
 
 
-def send_script(path, host=HOST, port=PORT, detailed=False, assertions=None, preview=False):
+def send_script(path, host=HOST, port=PORT, detailed=False, assertions=None,
+                preview=False, preview_renderer="viewport"):
     code = path.read_text(encoding="utf-8")
     code = json.dumps({
         "request_id": str(uuid.uuid4()),
         "code": code,
-        "verify": {"snapshot": True, "detailed": detailed, "assertions": assertions or [], "preview": preview},
+        "verify": {
+            "snapshot": True,
+            "detailed": detailed,
+            "assertions": assertions or [],
+            "preview": preview_renderer if preview else False,
+        },
     })
 
     with socket.create_connection((host, port), timeout=10) as sock:
@@ -43,6 +49,10 @@ def main(argv=None):
     parser.add_argument("--detailed", action="store_true", help="Include detailed object data in JSON snapshots.")
     parser.add_argument("--assertions", type=Path, help="JSON file containing a rules array for scene assertions.")
     parser.add_argument("--preview", action="store_true", help="Render and inspect a framed scene preview.")
+    parser.add_argument(
+        "--preview-renderer", choices=("viewport", "standard"), default="viewport",
+        help="Renderer used by --preview. Defaults to viewport; use standard only when explicitly required.",
+    )
     args = parser.parse_args(argv)
 
     if args.script.suffix.lower() != ".py":
@@ -62,7 +72,10 @@ def main(argv=None):
             print("ERROR: invalid assertions file: %s" % exc, file=sys.stderr)
             return 1
     try:
-        response = send_script(args.script, args.host, args.port, args.detailed, assertions, args.preview)
+        response = send_script(
+            args.script, args.host, args.port, args.detailed, assertions,
+            args.preview, args.preview_renderer,
+        )
     except OSError as exc:
         print("ERROR: could not connect to C4D Remote Executor: %s" % exc, file=sys.stderr)
         return 1
