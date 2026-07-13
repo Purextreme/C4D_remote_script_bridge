@@ -108,9 +108,11 @@ Do not select Standard, Physical, Redshift, or third-party renderers for unfamil
 
 ## Long-Running Animation Operations
 
-- Do not submit one synchronous bridge request that evaluates a long frame range and writes thousands of keys. C4D scene evaluation and key creation run on the main thread; a long request can freeze the UI and cause the socket to close before a response is returned.
+- Bridge v2 serializes every request through `MainThreadDispatcher`. Do not submit one request that evaluates a long frame range and writes thousands of keys, because it monopolizes C4D's main thread. A worker timeout does not cancel an already-running C4D Python call.
 - Split animation baking into short, repeatable bridge calls. For Cloner-to-PSR work, create the result hierarchy and empty tracks first, then process a small frame chunk per request.
 - Make each chunk resumable from scene state, such as the last key time on the first baked track. Do not depend on Python globals surviving between bridge requests.
+- Treat `BridgeTimeout`, socket errors, and empty responses as unknown completion states. Stop queueing work, wait for C4D to become responsive, and re-read scene progress before retrying.
+- Require `ok: true` and `diagnostics.is_main_thread: true` for every confirmed chunk, and use `diagnostics.execution_ms` to tune chunk size conservatively.
 - Re-resolve and validate the target object in every call. The active selection can change while C4D evaluates the scene, for example from a Cloner to an effector.
 - Restore the original document time in `finally`, use one Undo transaction per chunk, and verify the completed bake with key counts plus sampled matrix comparisons.
 - Read `references/c4d_sdk_knowledge/recipes/bake_cloner_to_psr.md` before baking MoGraph Cloner animation.

@@ -4,13 +4,16 @@
 
 - **verified in C4D 2024.5.1**（`c4d.GetC4DVersion() == 2024501`）
 - 验证日期：2026-07-13
+- Bridge v2 迁移日期：2026-07-13；已完成离线架构迁移，尚未在 Bridge v2 中重新运行 C4D 实测。
 - 验证场景：1 个 Cloner、16 个实例、0–172 帧、25 fps
 - 结果：生成 16 个独立对象；每个对象有 9 条位置/缩放/旋转分量轨道；每条轨道有 173 个逐帧关键帧。
 - 在第 0、86、172 帧比较 `baked.GetMg()` 与 `cloner.GetMg() * mo_matrix`，最大矩阵误差为 `1.3897068442546529e-14`，可视为一致。
 
 ## 关键结论
 
-不要用单个同步 bridge 请求完成整段烘焙。本次首次尝试在一次请求中采样 173 帧并准备写入约 24,912 个分量关键帧，C4D 主线程长时间被占用，约 29.5 秒后连接以 `WinError 10054` 关闭。
+不要用单个 bridge 请求完成整段烘焙。Bridge v2 通过 `MainThreadDispatcher` 串行执行请求；一次采样 173 帧并写入约 24,912 个分量关键帧会持续占用 C4D 主线程。Worker 最多等待五分钟，但已经开始的 C4D Python 调用无法安全取消，因此超时不代表烘焙已经停止。
+
+旧 bridge 的首次实测在约 29.5 秒后以 `WinError 10054` 断开。该结果只作为长任务风险的历史证据，不应视为 Bridge v2 的超时行为。
 
 稳定方案是把工作拆成可恢复的小步骤：
 
@@ -19,7 +22,14 @@
 3. 每次 bridge 请求只处理 3 帧。每批从第一条轨道的最后关键帧时间推导下一帧，因此请求失败后可以继续。
 4. 完成后恢复结果层级显示，选中结果，并用轨道/关键帧计数和多个时间点的矩阵比较做验证。
 
-实测 3 帧一批时，每次调用约 0.2–0.8 秒，C4D 保持可响应。批量大小可以保守地从 3 开始，不要在未测量前大幅增加。
+旧 bridge 实测 3 帧一批时，每次调用约 0.2–0.8 秒，C4D 保持可响应。Bridge v2 仍应从 3 帧开始，并根据响应中的 `diagnostics.execution_ms` 调整；在完成 v2 实测前，不要把旧耗时当作性能保证，也不要大幅增加批量。
+
+## Bridge v2 执行约束
+
+- Socket worker 只传输、解析和排队。Cloner 求值、`MoData` 读取、对象与轨道修改、验证和 `EventAdd()` 都必须留在由 `MainThreadDispatcher` 调度的脚本路径中。
+- 每个 chunk 只有在响应满足 `ok: true`、`diagnostics.is_main_thread: true`，且没有 `BridgeTimeout` 时才算已确认完成。
+- 收到 `BridgeTimeout`、socket error 或空响应时，立即停止提交后续 chunk。超时任务可能仍在主线程执行；等待 C4D 恢复响应后，从 scene 中最后一个已写关键帧重新解析进度，不要盲目重试同一批。
+- 不要依赖请求之间的 Python globals、worker thread ID 或 dispatcher thread ID。跨请求状态只存放在可验证的 scene 数据中。
 
 ## 每帧采样与写键
 
@@ -68,6 +78,7 @@ key.SetInterpolation(curve, c4d.CINTERPOLATION_LINEAR)
 - 创建阶段与采样阶段分离；创建失败时不要留下命名相同的半成品。
 - 每批开始时检查结果对象数量与 `len(MODATA_MATRIX)` 一致。实例数随时间变化时立即停止；仅靠 PSR 轨道无法安全表达实例的新增和删除。
 - 每批对已有结果对象使用 `UNDOTYPE_CHANGE`，并用 `StartUndo()` / `EndUndo()` 包围。
+- 每批结束时通过 `_result` 返回处理的首尾帧和下一帧，并核对响应中的 `diagnostics`；scene 中最后一个关键帧仍是断线或超时后的最终进度依据。
 - 烘焙过程中可暂时把结果根层级设为 `MODE_OFF`，避免原 Cloner 与结果同时求值和显示；最后一批再恢复 `MODE_UNDEF`。
 - 始终在 `finally` 中恢复原始文档时间；完成后调用 `ExecutePasses()` 和 `EventAdd()`。
 - 原 Cloner 保持不变。不要自动删除或禁用原对象。
