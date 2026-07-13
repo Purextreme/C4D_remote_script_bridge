@@ -11,6 +11,7 @@ skills/c4d-remote-executor/
   scripts/send_to_c4d.py
   scripts/c4d/
   assets/remote_executor/       # 可直接复制的完整 C4D 插件文件夹
+  references/bridge_v2_architecture.md
   references/c4d_sdk_knowledge/
 ```
 
@@ -50,10 +51,16 @@ plugins/
 启动成功后，C4D 控制台会输出：
 
 ```text
-C4D Remote Executor listening on 127.0.0.1:4567
+C4D Remote Executor v2 listening on 127.0.0.1:4567
 ```
 
 插件只绑定 `127.0.0.1:4567`，用于限制为本机访问。
+
+## Bridge v2 线程模型
+
+Socket worker 只负责网络传输、JSON 解析、排队和返回结果。用户脚本、scene snapshot、assertions、preview，以及所有 Document、Object 和 Viewport 操作，均由 `MainThreadDispatcher` 调度到 Cinema 4D 主线程执行，避免从 socket worker 访问 C4D 场景 API 导致不稳定或卡死。
+
+每个请求响应都包含 `diagnostics`，用于报告 worker、dispatcher、队列等待和主线程执行耗时。Worker 最多等待五分钟；若 C4D Python 调用已经开始，超时只能停止等待，不能安全地中断执行或自动回滚。完整设计见 `skills/c4d-remote-executor/references/bridge_v2_architecture.md`。
 
 ## 手动运行 Client
 
@@ -94,6 +101,7 @@ Agent 正常写 C4D 脚本时应先读 `index.json`，再按需读取最小相�
 
 ## 当前状态
 
+- Bridge v2 已将 C4D API 和用户脚本执行统一迁移到 Cinema 4D 主线程。
 - 已完成第一轮 C4D 2024.5.1 实测验证。
 - 已验证常用对象、材质、tag、选中对象、文档材质、layer、bitmap shader 路径替换等高频 API。
 - 仍需谨慎对待 `StopAllThreads()` 在复杂建模器、动画刷新、大型文档操作中的必要性。

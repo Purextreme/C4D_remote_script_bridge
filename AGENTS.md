@@ -57,12 +57,12 @@ relevant API or recipe files. For an unverified API, add a probe under
 `verify_scripts/`, then record confirmed behavior in the matching reference
 document and update `index.json` only if routing keywords change.
 
-The listener serializes requests but executes scripts on a socket worker
-thread. Do not use active-document APIs that explicitly require C4D's main
-thread, especially `SendModelingCommand`, without a separately verified path.
-Do not promise automatic rollback: active-document `DoUndo()` from the worker
-thread is not a reliable failure-recovery mechanism. The bridge also has no
-enforced execution timeout or cancellation.
+Bridge v2 socket workers only handle transport, JSON parsing, queueing, and
+returning results. User scripts, verification, previews, and all scene or
+document operations execute through `MainThreadDispatcher` on Cinema 4D's main
+thread. Keep C4D API access out of socket handlers. Requests have a five-minute
+worker wait timeout, but an already-running C4D Python call cannot be safely
+cancelled or rolled back automatically.
 
 ## Commits & Pull Requests
 

@@ -128,6 +128,6 @@ Do not select Standard, Physical, Redshift, or third-party renderers for unfamil
 
 - The bridge is local-only. Do not suggest exposing it to a network unless the user explicitly requests a security review and accepts the risk.
 - Avoid long-running scripts unless the user expects C4D to be busy.
-- The current bridge serializes requests but executes them on a socket worker thread. Do not allocate/deallocate active-document elements through APIs that explicitly require C4D's main thread, especially `SendModelingCommand`; use a dummy document or a verified main-thread path.
+- Bridge v2 socket workers only handle transport and queueing. User scripts, verification, previews, and scene/document operations execute through `MainThreadDispatcher` on Cinema 4D's main thread. Keep all C4D API calls inside the dispatched script path; do not add scene access to socket handlers.
 - For destructive actions, make the operation narrow and use undo when practical.
 - If connection fails, ask whether Cinema 4D is open and whether the plugin console shows `C4D Remote Executor listening on 127.0.0.1:4567`.
