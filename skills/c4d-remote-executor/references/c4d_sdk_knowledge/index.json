@@ -87,6 +87,10 @@
     "keywords": ["group", "parent", "InsertUnder", "分组", "放到下面"],
     "files": ["api/object.md", "recipes/group_under_null.md"]
   },
+  "cloner_bake_psr": {
+    "keywords": ["Cloner", "MoGraph", "MoData", "MODATA_MATRIX", "bake", "animation", "PSR", "克隆", "烘焙", "关键帧", "位置", "缩放", "旋转"],
+    "files": ["api/document.md", "api/transform.md", "recipes/bake_cloner_to_psr.md"]
+  },
   "verification": {
     "keywords": ["verify", "verification", "实测", "未验证", "pending", "C4D 2024.5.1"],
     "files": ["pending_verify.md"]

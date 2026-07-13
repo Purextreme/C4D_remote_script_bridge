@@ -106,6 +106,15 @@ Do not select Standard, Physical, Redshift, or third-party renderers for unfamil
 - Print clear results, catch exceptions, and clean up temporary scene data when practical.
 - When verification succeeds, move the result into the relevant `api/*.md` or `recipes/*.md`, shorten `pending_verify.md`, and update `index.json` only when keywords or file routes change.
 
+## Long-Running Animation Operations
+
+- Do not submit one synchronous bridge request that evaluates a long frame range and writes thousands of keys. C4D scene evaluation and key creation run on the main thread; a long request can freeze the UI and cause the socket to close before a response is returned.
+- Split animation baking into short, repeatable bridge calls. For Cloner-to-PSR work, create the result hierarchy and empty tracks first, then process a small frame chunk per request.
+- Make each chunk resumable from scene state, such as the last key time on the first baked track. Do not depend on Python globals surviving between bridge requests.
+- Re-resolve and validate the target object in every call. The active selection can change while C4D evaluates the scene, for example from a Cloner to an effector.
+- Restore the original document time in `finally`, use one Undo transaction per chunk, and verify the completed bake with key counts plus sampled matrix comparisons.
+- Read `references/c4d_sdk_knowledge/recipes/bake_cloner_to_psr.md` before baking MoGraph Cloner animation.
+
 ## Useful Bundled Scripts
 
 - `scripts/c4d/test_create_cube.py`: create a cube named `Remote_Test_Cube`.
@@ -113,6 +122,7 @@ Do not select Standard, Physical, Redshift, or third-party renderers for unfamil
 - `scripts/c4d/delete_selected_objects.py`: delete currently selected objects with undo support.
 - `scripts/c4d/probe_c4d_version.py`: return C4D version metadata and a first-choice official SDK docs URL.
 - `scripts/c4d/create_verified_cheatsheet_demo.py`: create a small demo using verified object, material, tag, layer, and hierarchy APIs.
+- `references/c4d_sdk_knowledge/recipes/bake_cloner_to_psr.md`: verified resumable workflow for converting constant-count Cloner instances into independent objects with PSR keys.
 
 ## Guardrails
 
