@@ -125,6 +125,7 @@ Do not select Standard, Physical, Redshift, or third-party renderers for unfamil
 - `scripts/c4d/probe_c4d_version.py`: return C4D version metadata and a first-choice official SDK docs URL.
 - `scripts/c4d/create_verified_cheatsheet_demo.py`: create a small demo using verified object, material, tag, layer, and hierarchy APIs.
 - `references/c4d_sdk_knowledge/recipes/bake_cloner_to_psr.md`: verified resumable workflow for converting constant-count Cloner instances into independent objects with PSR keys.
+- `references/c4d_sdk_knowledge/verify_scripts/verify_bridge_v2_cloner_bake.py`: run a three-frame Cloner-to-PSR regression in a temporary document and confirm that the active document is unchanged.
 
 ## Guardrails
 

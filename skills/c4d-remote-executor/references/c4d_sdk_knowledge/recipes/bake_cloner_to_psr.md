@@ -4,7 +4,9 @@
 
 - **verified in C4D 2024.5.1**（`c4d.GetC4DVersion() == 2024501`）
 - 验证日期：2026-07-13
-- Bridge v2 迁移日期：2026-07-13；已完成离线架构迁移，尚未在 Bridge v2 中重新运行 C4D 实测。
+- Bridge v2 迁移与实测日期：2026-07-13。
+- Bridge v2 回归场景：临时文档、默认 Cloner、2 个实例、0–2 帧；每个对象 9 条 PSR 分量轨道，每条轨道 3 个关键帧。
+- Bridge v2 回归结果：连续两次 `ok: true`，`diagnostics.is_main_thread: true`，最大矩阵误差为 `0.0`；活动文档测试前后 scene hash 与对象数一致。
 - 验证场景：1 个 Cloner、16 个实例、0–172 帧、25 fps
 - 结果：生成 16 个独立对象；每个对象有 9 条位置/缩放/旋转分量轨道；每条轨道有 173 个逐帧关键帧。
 - 在第 0、86、172 帧比较 `baked.GetMg()` 与 `cloner.GetMg() * mo_matrix`，最大矩阵误差为 `1.3897068442546529e-14`，可视为一致。
@@ -22,7 +24,7 @@
 3. 每次 bridge 请求只处理 3 帧。每批从第一条轨道的最后关键帧时间推导下一帧，因此请求失败后可以继续。
 4. 完成后恢复结果层级显示，选中结果，并用轨道/关键帧计数和多个时间点的矩阵比较做验证。
 
-旧 bridge 实测 3 帧一批时，每次调用约 0.2–0.8 秒，C4D 保持可响应。Bridge v2 仍应从 3 帧开始，并根据响应中的 `diagnostics.execution_ms` 调整；在完成 v2 实测前，不要把旧耗时当作性能保证，也不要大幅增加批量。
+旧 bridge 实测 3 帧一批时，每次调用约 0.2–0.8 秒，C4D 保持可响应。Bridge v2 的小型临时文档回归两次分别耗时约 214 ms 和 191 ms；这只验证架构与正确性，不代表大型正式场景性能。实际烘焙仍应从 3 帧开始，并根据响应中的 `diagnostics.execution_ms` 保守调整。
 
 ## Bridge v2 执行约束
 
@@ -84,6 +86,12 @@ key.SetInterpolation(curve, c4d.CINTERPOLATION_LINEAR)
 - 原 Cloner 保持不变。不要自动删除或禁用原对象。
 
 ## 完成验证
+
+可先运行不修改活动文档的 Bridge v2 小型回归：
+
+```powershell
+py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\references\c4d_sdk_knowledge\verify_scripts\verify_bridge_v2_cloner_bake.py
+```
 
 至少检查：
 

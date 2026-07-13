@@ -103,6 +103,7 @@ Agent 正常写 C4D 脚本时应先读 `index.json`，再按需读取最小相�
 
 - Bridge v2 已将 C4D API 和用户脚本执行统一迁移到 Cinema 4D 主线程。
 - 已完成第一轮 C4D 2024.5.1 实测验证。
+- Cloner-to-PSR 技能卡已完成 Bridge v2 临时文档回归：3 帧、9 条 PSR 分量轨道、主线程执行，活动文档保持不变。
 - 已验证常用对象、材质、tag、选中对象、文档材质、layer、bitmap shader 路径替换等高频 API。
 - 仍需谨慎对待 `StopAllThreads()` 在复杂建模器、动画刷新、大型文档操作中的必要性。
 - 后续优化重点是继续补充小型 verified recipes，而不是扩大成完整 SDK 镜像。

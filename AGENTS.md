@@ -28,6 +28,7 @@ Use PowerShell from the repository root. Compile a script before sending it:
 py -3 -m py_compile skills\c4d-remote-executor\scripts\c4d\test_create_cube.py
 py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\test_create_cube.py
 py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\probe_c4d_version.py
+py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\references\c4d_sdk_knowledge\verify_scripts\verify_bridge_v2_cloner_bake.py
 ```
 
 Use an available Python 3 interpreter, preferably from a venv; do not assume a
