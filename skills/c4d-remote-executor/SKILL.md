@@ -93,6 +93,8 @@ The bridge accepts requests up to 4 MiB and applies transport read timeouts. Scr
 
 Preview verification uses Cinema 4D's viewport renderer by default because it is intended to validate the current scene view, not final-render output. Use the Standard Renderer only when the user explicitly requests it:
 
+Preview images default to 1024 by 1024 pixels. Orthographic active views keep their front, back, left, right, top, or bottom orientation when the temporary preview camera frames the requested objects.
+
 ```powershell
 py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --preview --preview-renderer standard path\to\script.py
 ```

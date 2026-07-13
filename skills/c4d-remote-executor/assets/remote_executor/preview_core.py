@@ -61,7 +61,7 @@ def _camera_matrix(position, target):
     return c4d.Matrix(position, x_axis, y_axis, z_axis)
 
 
-def render_preview(path, objects=None, width=640, height=360, margin=1.25, renderer="viewport"):
+def render_preview(path, objects=None, width=1024, height=1024, margin=1.25, renderer="viewport"):
     """Render a framed preview and restore document UI state."""
     started = time.perf_counter()
     doc = c4d.documents.GetActiveDocument()
@@ -72,9 +72,25 @@ def render_preview(path, objects=None, width=640, height=360, margin=1.25, rende
     extent = max(radius.x, radius.y, radius.z, 1.0)
     fov = math.radians(36.0)
     distance = extent * margin / math.tan(fov * 0.5)
-    position = center + c4d.Vector(distance * 0.8, distance * 0.55, distance)
-
     base_draw = doc.GetActiveBaseDraw()
+    projection = base_draw[c4d.BASEDRAW_DATA_PROJECTION]
+    positions = {
+        c4d.Pfront: center + c4d.Vector(0, 0, -distance),
+        c4d.Pback: center + c4d.Vector(0, 0, distance),
+        c4d.Pleft: center + c4d.Vector(-distance, 0, 0),
+        c4d.Pright: center + c4d.Vector(distance, 0, 0),
+        c4d.Ptop: center + c4d.Vector(0, distance, 0),
+        c4d.Pbottom: center + c4d.Vector(0, -distance, 0),
+    }
+    position = positions.get(projection, center + c4d.Vector(distance * 0.8, distance * 0.55, distance))
+    projected_sizes = {
+        c4d.Pfront: (radius.x * 2.0, radius.y * 2.0),
+        c4d.Pback: (radius.x * 2.0, radius.y * 2.0),
+        c4d.Pleft: (radius.z * 2.0, radius.y * 2.0),
+        c4d.Pright: (radius.z * 2.0, radius.y * 2.0),
+        c4d.Ptop: (radius.x * 2.0, radius.z * 2.0),
+        c4d.Pbottom: (radius.x * 2.0, radius.z * 2.0),
+    }
     old_camera = base_draw.GetSceneCamera(doc)
     old_selection = doc.GetActiveObjects(c4d.GETACTIVEOBJECTFLAGS_SELECTIONORDER)
     camera = None
@@ -82,6 +98,14 @@ def render_preview(path, objects=None, width=640, height=360, margin=1.25, rende
         camera = c4d.BaseObject(c4d.Ocamera)
         camera.SetName("__C4D_REMOTE_PREVIEW_CAMERA__")
         camera[c4d.CAMERAOBJECT_FOV] = fov
+        camera[c4d.CAMERA_PROJECTION] = c4d.Pparallel if projection in projected_sizes else projection
+        if projection in projected_sizes:
+            frame_width, frame_height = projected_sizes[projection]
+            inverse_aspect = float(height) / float(width)
+            camera[c4d.CAMERA_ZOOM] = min(
+                1024.0 / max(frame_width * margin, 1.0),
+                1024.0 / max(frame_height * margin, 1.0) * inverse_aspect,
+            )
         doc.InsertObject(camera)
         camera.SetMg(_camera_matrix(position, center))
         base_draw.SetSceneCamera(camera)
@@ -109,6 +133,9 @@ def render_preview(path, objects=None, width=640, height=360, margin=1.25, rende
             "file_size": os.path.getsize(path), "duration_ms": round((time.perf_counter() - started) * 1000, 3),
             "bitmap_init": init_result, "render_result": render_result, "save_result": save_result,
             "renderer": renderer,
+            "projection": projection,
+            "camera_projection": camera[c4d.CAMERA_PROJECTION],
+            "camera_zoom": camera[c4d.CAMERA_ZOOM],
             "center": [center.x, center.y, center.z], "radius": [radius.x, radius.y, radius.z],
             "camera_position": [position.x, position.y, position.z],
         }

@@ -90,7 +90,7 @@ py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.py
 py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --assertions rules.json --preview path\to\your_script.py
 ```
 
-`--preview` 默认使用临时 Camera、Viewport Renderer 和克隆的 settings，不修改正式 RenderData；client 会拒绝全黑、全白、全透明或低方差图片，并以非零退出码报告 assertion 或图像验证失败。只有用户明确要求验证标准渲染结果时，才使用 `--preview-renderer standard`。
+`--preview` 默认以 1024×1024 输出，并使用临时 Camera、Viewport Renderer 和克隆的 settings，不修改正式 RenderData；正交活动视图会保留 front、back、left、right、top 或 bottom 方向。client 会拒绝全黑、全白、全透明或低方差图片，并以非零退出码报告 assertion 或图像验证失败。只有用户明确要求验证标准渲染结果时，才使用 `--preview-renderer standard`。
 图像检查按需依赖 `Pillow`（`py -3 -m pip install Pillow`）；不使用 `--preview` 时不需要该依赖。
 
 ## 速查表使用原则
