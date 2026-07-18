@@ -16,6 +16,7 @@ Use this self-contained skill to send Python scripts from Codex to a running Cin
 - Reusable C4D scripts: `scripts/c4d/`
 - SDK cheatsheet: `references/c4d_sdk_knowledge/`
 - SDK index: `references/c4d_sdk_knowledge/index.json`
+- Self-improvement rules: `references/self_improvement.md`
 
 When running from this repository, use paths relative to the repository root. When this skill has been copied to a Codex skills directory, use paths relative to the copied `c4d-remote-executor` skill folder.
 
@@ -107,6 +108,10 @@ Do not select Standard, Physical, Redshift, or third-party renderers for unfamil
 - Reusable verification scripts belong in `references/c4d_sdk_knowledge/verify_scripts`.
 - Print clear results, catch exceptions, and clean up temporary scene data when practical.
 - When verification succeeds, move the result into the relevant `api/*.md` or `recipes/*.md`, shorten `pending_verify.md`, and update `index.json` only when keywords or file routes change.
+
+## Self-Improvement
+
+After the current task is verified, capture a reusable lesson when an API, constant, call order, threading rule, bridge behavior, or code pattern failed and a corrected alternative succeeded with direct evidence. Read `references/self_improvement.md` before recording it, then create one candidate file under `references/improvements/`. Do not load existing candidates during normal work, and do not promote a candidate into the SDK cheatsheet until a separate batch review reproduces and validates it.
 
 ## Long-Running Animation Operations
 
