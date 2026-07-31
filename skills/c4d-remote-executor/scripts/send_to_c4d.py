@@ -11,6 +11,16 @@ PORT = 4567
 RESPONSE_TIMEOUT = 300
 
 
+def configure_utf8_output():
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="backslashreplace")
+            except (AttributeError, ValueError):
+                pass
+
+
 def remove_old_previews(current_path):
     current = Path(current_path).resolve()
     for candidate in current.parent.glob("c4d_remote_preview_*.png"):
@@ -22,23 +32,46 @@ def remove_old_previews(current_path):
             pass
 
 
-def send_script(path, host=HOST, port=PORT, detailed=False, assertions=None,
-                preview=False, preview_renderer="viewport"):
-    code = path.read_text(encoding="utf-8")
-    code = json.dumps({
+def build_request(path, detailed=False, assertions=None, preview=False,
+                  preview_renderer="viewport", snapshot=True, intent="mutate",
+                  protect=True, operation_id=None, backup_root=None):
+    path = Path(path)
+    if intent not in ("read_only", "mutate"):
+        raise ValueError("intent must be 'read_only' or 'mutate'")
+    operation_id = operation_id or str(uuid.uuid4())
+    safety = {
+        "intent": intent,
+        "protect": bool(protect) if intent == "mutate" else False,
+        "operation_id": operation_id,
+    }
+    if backup_root is not None:
+        safety["backup_root"] = str(backup_root)
+    return {
         "request_id": str(uuid.uuid4()),
-        "code": code,
+        "code": path.read_text(encoding="utf-8"),
         "verify": {
-            "snapshot": True,
+            "snapshot": bool(snapshot),
             "detailed": detailed,
             "assertions": assertions or [],
             "preview": preview_renderer if preview else False,
         },
-    })
+        "safety": safety,
+    }
+
+
+def send_script(path, host=HOST, port=PORT, detailed=False, assertions=None,
+                preview=False, preview_renderer="viewport", snapshot=True,
+                intent="mutate", protect=True, operation_id=None, backup_root=None):
+    request = build_request(
+        path, detailed=detailed, assertions=assertions, preview=preview,
+        preview_renderer=preview_renderer, snapshot=snapshot, intent=intent,
+        protect=protect, operation_id=operation_id, backup_root=backup_root,
+    )
+    payload = json.dumps(request, ensure_ascii=False)
 
     with socket.create_connection((host, port), timeout=10) as sock:
         sock.settimeout(RESPONSE_TIMEOUT)
-        sock.sendall(code.encode("utf-8"))
+        sock.sendall(payload.encode("utf-8"))
         sock.shutdown(socket.SHUT_WR)
 
         chunks = []
@@ -52,6 +85,7 @@ def send_script(path, host=HOST, port=PORT, detailed=False, assertions=None,
 
 
 def main(argv=None):
+    configure_utf8_output()
     parser = argparse.ArgumentParser(
         description="Send a Python script to the running Cinema 4D Remote Executor."
     )
@@ -60,6 +94,26 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=PORT, help="Executor port. Defaults to 4567.")
     parser.add_argument("--detailed", action="store_true", help="Include detailed object data in JSON snapshots.")
     parser.add_argument("--assertions", type=Path, help="JSON file containing a rules array for scene assertions.")
+    parser.add_argument(
+        "--read-only", action="store_true",
+        help="Declare that the script will not modify Cinema 4D state.",
+    )
+    parser.add_argument(
+        "--no-protect", action="store_true",
+        help="Explicitly bypass the automatic backup for a mutating request.",
+    )
+    parser.add_argument(
+        "--operation-id",
+        help="Logical operation ID. Reuse it for resumable chunks that share one backup.",
+    )
+    parser.add_argument(
+        "--backup-root", type=Path,
+        help="Optional directory for automatic pre-mutation backups.",
+    )
+    parser.add_argument(
+        "--no-snapshot", action="store_true",
+        help="Disable structured before/after snapshots when they are not needed.",
+    )
     parser.add_argument("--preview", action="store_true", help="Render and inspect a framed scene preview.")
     parser.add_argument(
         "--preview-renderer", choices=("viewport", "standard"), default="viewport",
@@ -85,8 +139,12 @@ def main(argv=None):
             return 1
     try:
         response = send_script(
-            args.script, args.host, args.port, args.detailed, assertions,
-            args.preview, args.preview_renderer,
+            args.script, host=args.host, port=args.port, detailed=args.detailed,
+            assertions=assertions, preview=args.preview,
+            preview_renderer=args.preview_renderer, snapshot=not args.no_snapshot,
+            intent="read_only" if args.read_only else "mutate",
+            protect=not args.no_protect, operation_id=args.operation_id,
+            backup_root=args.backup_root,
         )
     except OSError as exc:
         print("ERROR: communication with C4D Remote Executor failed: %s" % exc, file=sys.stderr)

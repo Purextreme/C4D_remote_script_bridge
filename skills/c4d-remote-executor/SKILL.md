@@ -13,12 +13,17 @@ Use this self-contained skill to send Python scripts from Codex to a running Cin
 
 - Client: `scripts/send_to_c4d.py`
 - C4D plugin folder: `assets/remote_executor/` (copy this complete folder directly into Cinema 4D's `plugins` directory)
+- Product test suite: `tests/run_product_suite.py`
 - Reusable C4D scripts: `scripts/c4d/`
 - SDK cheatsheet: `references/c4d_sdk_knowledge/`
 - SDK index: `references/c4d_sdk_knowledge/index.json`
 - Self-improvement rules: `references/self_improvement.md`
 
 When running from this repository, use paths relative to the repository root. When this skill has been copied to a Codex skills directory, use paths relative to the copied `c4d-remote-executor` skill folder.
+
+## Compatibility Policy
+
+This is a personal skill for the current environment. Target the current bridge protocol and the currently verified Cinema 4D version directly. Do not add legacy request parsing, compatibility shims, migration paths, or fallback behavior unless the user explicitly changes this policy.
 
 ## Knowledge Lookup Policy
 
@@ -37,13 +42,25 @@ Before writing a C4D script, use the bundled cheatsheet as the first source of A
 
 The bridge executes each submitted file in a fresh namespace with `__name__ == "__c4d_remote_executor__"`. Do not rely on an `if __name__ == "__main__"` guard; define helpers if useful, but call the entry point at top level, for example `main()`.
 
+## Automatic Pre-Mutation Protection
+
+The client defaults to `intent=mutate` and `protect=true`. Before user code runs, the plugin saves a non-destructive C4D backup, reopens it, validates object and material counts, hashes it, and writes a JSON manifest. A protection failure raises `ProtectionError` and user code must not execute.
+
+- Use `--read-only` only when the script cannot change documents, selections, settings, render state, files, or other C4D state.
+- Use `--no-snapshot` with read-only probes when structured before/after snapshots add no value.
+- Reuse one explicit `--operation-id` for resumable chunks of the same logical mutation. The bridge reuses one validated backup for the same document and operation for 24 hours.
+- Treat a missing or malformed safety block as a mutating protected request. This is the fail-safe default.
+- Use `--no-protect` only for isolated temporary-document tests or when the user explicitly accepts bypassing the backup. The response must contain a bypass warning.
+- Protection complements Undo; mutating scripts must still use a correctly scoped Undo transaction.
+
 ## Workflow
 
 1. Assume Cinema 4D must already be open and the complete `assets/remote_executor/` folder must be copied into Cinema 4D's `plugins` directory and loaded. Do not ask the user to create or assemble the `remote_executor` folder manually.
 2. Use the cheatsheet lookup policy above to gather only the needed API/recipe context.
-3. Create or edit a task-specific script in a suitable workspace path.
-4. Keep scripts small, focused, and repeatable.
-5. Use Undo support for scene modifications:
+3. Classify the script as read-only or mutating. Do not mark a mutating script as read-only to avoid a backup.
+4. Create or edit a task-specific script in a suitable workspace path.
+5. Keep scripts small, focused, and repeatable.
+6. Use Undo support for scene modifications:
 
 ```python
 doc.StartUndo()
@@ -55,26 +72,26 @@ finally:
 c4d.EventAdd()
 ```
 
-6. Run a syntax check for scripts that can compile outside C4D:
+7. Run a syntax check for scripts that can compile outside C4D:
 
 ```powershell
 py -3 -m py_compile path\to\your_script.py
 ```
 
-7. Send the script to C4D from the repository root:
+8. Send the script to C4D from the repository root. Mutating requests are protected automatically:
 
 ```powershell
 py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.py
 ```
 
-8. If working directly inside the installed skill folder, send scripts with:
+9. If working directly inside the installed skill folder, send scripts with:
 
 ```powershell
 py -3 scripts\send_to_c4d.py path\to\your_script.py
 ```
 
-9. Inspect `execution_ok`, `verification_ok`, diff, assertions, and warnings. Treat only `ok: true` as an overall successful request.
-10. For version-sensitive behavior, run the bundled probe:
+10. Inspect `execution_ok`, `verification_ok`, `protection`, diff, assertions, and warnings. Treat only `ok: true` as an overall successful request.
+11. For version-sensitive behavior, run the bundled probe:
 
 ```powershell
 py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\probe_c4d_version.py
@@ -108,6 +125,7 @@ Do not select Standard, Physical, Redshift, or third-party renderers for unfamil
 - Reusable verification scripts belong in `references/c4d_sdk_knowledge/verify_scripts`.
 - Print clear results, catch exceptions, and clean up temporary scene data when practical.
 - When verification succeeds, move the result into the relevant `api/*.md` or `recipes/*.md`, shorten `pending_verify.md`, and update `index.json` only when keywords or file routes change.
+- Before sharing a changed skill, run the offline client tests, the quick product suite, and the full product suite. Every case must pass and `STATE-001` must prove the original document is unchanged. Use `references/product_test_plan.md` as the release gate.
 
 ## Self-Improvement
 
@@ -133,6 +151,8 @@ After the current task is verified, capture a reusable lesson when an API, const
 - `scripts/c4d/create_verified_cheatsheet_demo.py`: create a small demo using verified object, material, tag, layer, and hierarchy APIs.
 - `references/c4d_sdk_knowledge/recipes/bake_cloner_to_psr.md`: verified resumable workflow for converting constant-count Cloner instances into independent objects with PSR keys.
 - `references/c4d_sdk_knowledge/verify_scripts/verify_bridge_v2_cloner_bake.py`: run a three-frame Cloner-to-PSR regression in a temporary document and confirm that the active document is unchanged.
+- `tests/test_send_to_c4d.py`: offline client and Windows Unicode regression tests.
+- `tests/run_product_suite.py`: isolated C4D product suite with JSON reports.
 
 ## Guardrails
 
@@ -140,4 +160,5 @@ After the current task is verified, capture a reusable lesson when an API, const
 - Avoid long-running scripts unless the user expects C4D to be busy.
 - Bridge v2 socket workers only handle transport and queueing. User scripts, verification, previews, and scene/document operations execute through `MainThreadDispatcher` on Cinema 4D's main thread. Keep all C4D API calls inside the dispatched script path; do not add scene access to socket handlers.
 - For destructive actions, make the operation narrow and use undo when practical.
+- Do not bypass automatic protection on a user document merely to make a request faster.
 - If connection fails, ask whether Cinema 4D is open and whether the plugin console shows `C4D Remote Executor listening on 127.0.0.1:4567`.

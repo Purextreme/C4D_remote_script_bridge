@@ -2,7 +2,7 @@
 
 ## 目标与边界
 
-Bridge v2 将网络 I/O 与 Cinema 4D 场景操作完全分层。Socket worker 只接收、解析、排队和返回 JSON；所有 Document、Object、BaseDraw、Camera、Viewport、Selection、Layer、Visibility、`DrawViews()`、`EventAdd()` 操作统一在 Cinema 4D 主线程执行。
+Bridge v2 将网络 I/O 与 Cinema 4D 场景操作完全分层。Socket worker 只接收、解析、排队和返回 JSON；执行前保护、用户脚本以及所有 Document、Object、BaseDraw、Camera、Viewport、Selection、Layer、Visibility、`DrawViews()`、`EventAdd()` 操作统一在 Cinema 4D 主线程执行。
 
 `c4d.SpecialEventAdd()` 是唯一允许从 worker 路径触发的 C4D 调用，因为 Maxon 官方将它定义为从其他线程向主线程内部消息队列投递自定义事件的入口。它不读取或修改 Scene。
 
@@ -17,7 +17,11 @@ flowchart LR
     Dispatcher --> Guard{"GeIsMainThread()?"}
     Guard -->|"false"| Reject["Fail immediately + diagnostics"]
     Guard -->|"true"| Main["C4D Main Thread"]
-    Main --> Execute["Snapshot / exec script / preview / assertions"]
+    Main --> Intent{"request intent"}
+    Intent -->|"read_only"| Execute["Snapshot / exec script / preview / assertions"]
+    Intent -->|"mutate"| Protect["Save backup + reopen validation + manifest"]
+    Protect -->|"failed"| RejectProtection["ProtectionError; do not run user code"]
+    Protect -->|"created or reused"| Execute
     Execute --> Context["DocumentCaptureContext"]
     Context --> Temp["Temporary Document"]
     Temp --> Restore["finally: restore active doc + kill temp doc"]
@@ -33,7 +37,10 @@ flowchart LR
 stateDiagram-v2
     [*] --> Received
     Received --> Queued
-    Queued --> Executing: CoreMessage on main thread
+    Queued --> Protecting: mutate request on main thread
+    Queued --> Executing: read-only request on main thread
+    Protecting --> Executing: backup created or reused
+    Protecting --> Failed: protection error
     Queued --> TimedOut: queue wait exceeds timeout
     Executing --> Completed
     Executing --> Failed: exception captured
@@ -49,6 +56,7 @@ stateDiagram-v2
 |---|---|---|
 | Socket worker | socket、JSON、queue、threading、logging、time；调用 dispatcher 的 enqueue/wait | Scene、Document、Object、BaseDraw、Camera、Viewport、Selection、Layer、Visibility、`DrawViews()`、`EventAdd()` |
 | MainThreadDispatcher | FIFO 取出单个 Job；主线程校验；执行；捕获异常；写入结果；唤醒 worker | 网络读写 |
+| Protection Core | 主线程创建 AUTOSAVE 备份、恢复性重开、摘要校验、hash、manifest、operation cache | worker 线程运行；备份失败后继续执行用户代码 |
 | DocumentCaptureContext | 创建/插入/激活 temp document；可选 clone；capture；`finally` 恢复并销毁 | 离开主线程运行 |
 
 ## 调度规则
@@ -59,6 +67,15 @@ stateDiagram-v2
 4. 执行前调用 `c4d.threading.GeIsMainThread()`；不是主线程则立即失败，不执行用户代码。
 5. worker 等待 Job 的 `threading.Event`，超时返回结构化错误。已经开始的 C4D Python 调用无法被 Python API 安全抢占，因此超时只终止等待，不强杀主线程。
 6. 停止 Bridge 时拒绝新请求、唤醒并失败所有排队 Job，再关闭 socket server。
+
+## 自动保护契约
+
+1. 缺少 `safety` 时按 `intent=mutate`、`protect=true` 处理。
+2. 修改请求在 `exec()` 前备份活动文档；保存使用 `SAVEDOCUMENTFLAGS_AUTOSAVE | SAVEDOCUMENTFLAGS_DONTADDTORECENTLIST`。
+3. 备份后重新载入文件并比对对象、材质数量，同时校验活动文档、名称、路径、dirty、时间、选择和 Camera 未变化。
+4. 最终文件采用唯一命名并附带 JSON manifest、SHA-256 和文件大小。临时 `.partial` 文件在失败时清理。
+5. 同一 C4D 文档与同一 `operation_id` 在 24 小时内复用同一已验证备份；未保存文档使用 C4D 文档 `==` 语义识别，不能使用 Python `id()` 或 `is`。
+6. 任一步失败返回 `ProtectionError`，不得执行用户代码。显式绕过保护必须返回 warning。
 
 ## 生命周期与可观测性
 
@@ -78,6 +95,13 @@ stateDiagram-v2
 ```json
 {
   "request_id": "...",
+  "protection": {
+    "ok": true,
+    "intent": "mutate",
+    "operation_id": "...",
+    "reused": false,
+    "backup": {"path": "...", "manifest_path": "...", "validated": true}
+  },
   "diagnostics": {
     "worker_thread_id": 0,
     "dispatcher_thread_id": 0,
@@ -91,4 +115,4 @@ stateDiagram-v2
 
 ## 验证门槛
 
-新进程依次执行 A（仅 Document 生命周期）、B（Clone 生命周期）、C（Perspective）、D（四视图）。每项必须 10/10；任一 Bridge Timeout、Socket Reset 或 C4D `Responding=false` 立即停止。A-D 全部通过后才执行 E 的单 Document 复用对照；只有 Bridge 硬门槛全部通过后才允许恢复 Round 3 MiMo。
+分享或部署 Skill 前必须依次通过离线 client 测试、`run_product_suite.py --quick` 和完整 `run_product_suite.py`。13 个产品用例必须全部通过，安装插件与仓库 hash 必须一致，`STATE-001` 必须证明原活动工程的 changed 状态、对象数、材质数和场景指纹完全不变。详细矩阵见 `product_test_plan.md`。

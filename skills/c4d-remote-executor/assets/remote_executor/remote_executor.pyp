@@ -48,6 +48,10 @@ def assert_main_thread():
         raise RuntimeError("C4D API execution rejected outside the main thread")
 
 
+class ProtectionError(RuntimeError):
+    pass
+
+
 class DocumentCaptureContext:
     """Owns one temporary document and guarantees restoration on the main thread."""
 
@@ -171,6 +175,24 @@ except Exception:
     print(traceback.format_exc())
 
 
+def load_protection_core():
+    path = os.path.join(os.path.dirname(__file__), "protection_core.py")
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location("c4d_remote_protection_core", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+try:
+    _protection_core = load_protection_core()
+except Exception:
+    _protection_core = None
+    print("C4D Remote Executor could not load protection_core.py:")
+    print(traceback.format_exc())
+
+
 def diagnostics(worker_thread_id=None):
     return {
         "worker_thread_id": worker_thread_id,
@@ -189,6 +211,7 @@ def error_response(error_type, message, traceback_text=None, request_id=None, di
         "duration_ms": 0.0, "stdout": "", "stderr": "", "result": None, "error": error,
         "verification_error": None,
         "verification": {"before": None, "after": None, "diff": None, "assertions": None, "preview": None},
+        "protection": None,
         "warnings": [], "diagnostics": diag or diagnostics(),
     }
     return json.dumps(response, ensure_ascii=False, sort_keys=True) + "\n"
@@ -381,6 +404,9 @@ def execute_json_request(request, diag):
     rules = []
     detailed = False
     snapshot_requested = False
+    protection = None
+    protection_warnings = []
+    execution_stage = "Validate"
     namespace = execution_globals(request_id)
     try:
         code = request["code"]
@@ -399,12 +425,55 @@ def execute_json_request(request, diag):
         rules = verify.get("assertions") or []
         if not isinstance(rules, list) or not all(isinstance(rule, dict) for rule in rules):
             raise TypeError("verify assertions must be an array of objects")
+        safety = request.get("safety")
+        if safety is None:
+            safety = {}
+        elif not isinstance(safety, dict):
+            raise TypeError("request safety must be an object")
+        intent = safety.get("intent", "mutate")
+        if intent not in ("read_only", "mutate"):
+            raise ValueError("safety intent must be 'read_only' or 'mutate'")
+        protect = safety.get("protect", True)
+        if not isinstance(protect, bool):
+            raise TypeError("safety protect must be a boolean")
+        operation_id = safety.get("operation_id") or request_id
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise ValueError("safety operation_id must be a non-empty string")
+        backup_root = safety.get("backup_root")
+        if backup_root is not None and not isinstance(backup_root, str):
+            raise TypeError("safety backup_root must be a string")
         snapshot_requested = bool(verify.get("snapshot", True) or rules)
         detailed_rules = {"tag_exists", "material_assigned"}
         detailed = bool(verify.get("detailed", False) or
                         any(rule.get("type") in detailed_rules for rule in rules))
         if _verification_core and snapshot_requested:
             before = _verification_core.scene_snapshot(detailed=detailed)
+
+        if intent == "read_only":
+            protection = {
+                "intent": intent, "requested": False, "ok": True,
+                "operation_id": operation_id, "backup": None,
+            }
+        elif not protect:
+            protection = {
+                "intent": intent, "requested": False, "ok": True,
+                "operation_id": operation_id, "backup": None, "bypassed": True,
+            }
+            protection_warnings.append("mutation protection was explicitly bypassed")
+        else:
+            execution_stage = "Protection"
+            if _protection_core is None:
+                raise ProtectionError("protection_core.py is not installed")
+            try:
+                protection = _protection_core.protect_document(
+                    c4d.documents.GetActiveDocument(), operation_id,
+                    backup_root=backup_root, request_id=request_id)
+            except Exception as exc:
+                raise ProtectionError(str(exc))
+            protection["intent"] = intent
+            protection["requested"] = True
+
+        execution_stage = "Execute"
         c4d.EventAdd()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             exec(code, namespace)
@@ -413,7 +482,7 @@ def execute_json_request(request, diag):
         execution_error = {
             "type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc(),
         }
-        lifecycle("Exception", request_id, stage="Execute", error=str(exc))
+        lifecycle("Exception", request_id, stage=execution_stage, error=str(exc))
     finally:
         if _verification_core and snapshot_requested:
             try:
@@ -437,7 +506,7 @@ def execute_json_request(request, diag):
                 verification_error = {
                     "type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc()
                 }
-    warnings = []
+    warnings = list(protection_warnings)
     if not _verification_core:
         warnings.append("verification_core.py is not installed")
     if verify.get("preview") and not _preview_core:
@@ -462,6 +531,7 @@ def execute_json_request(request, diag):
             "before": before, "after": after, "diff": diff,
             "assertions": assertions, "preview": preview,
         },
+        "protection": protection,
         "warnings": warnings, "diagnostics": diag,
     }
     return json.dumps(response, ensure_ascii=False, sort_keys=True, default=str) + "\n"
