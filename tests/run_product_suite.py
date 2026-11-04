@@ -110,6 +110,8 @@ import c4d
 import os
 import sys
 doc = c4d.documents.GetActiveDocument()
+if doc is None or doc.GetFirstObject() is None:
+    raise RuntimeError("Open a test document with at least one object before running the suite.")
 _result = {
     "c4d_version": c4d.GetC4DVersion(),
     "python_version": sys.version,

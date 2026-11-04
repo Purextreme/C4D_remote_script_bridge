@@ -19,7 +19,7 @@ Use this self-contained skill to send Python scripts from Codex to a running Cin
 - SDK index: `references/c4d_sdk_knowledge/index.json`
 - Self-improvement rules: `references/self_improvement.md`
 
-When running from this repository, use paths relative to the repository root. When this skill has been copied to a Codex skills directory, use paths relative to the copied `c4d-remote-executor` skill folder.
+Run commands from the `c4d-remote-executor` skill folder, which is also the repository root.
 
 ## Compatibility Policy
 
@@ -41,6 +41,8 @@ Before writing a C4D script, use the bundled cheatsheet as the first source of A
 ## Script Execution Caveat
 
 The bridge executes each submitted file in a fresh namespace with `__name__ == "__c4d_remote_executor__"`. Do not rely on an `if __name__ == "__main__"` guard; define helpers if useful, but call the entry point at top level, for example `main()`.
+
+The bridge receives source text. Its execution namespace has no `__file__`, and the submitted script's directory is not added to `sys.path`. To reuse a trusted local helper, pass its absolute path explicitly and load it with `importlib.util.spec_from_file_location()`, `module_from_spec()`, and `spec.loader.exec_module()`. Check that the spec and loader exist before loading.
 
 ## Automatic Pre-Mutation Protection
 
@@ -78,23 +80,17 @@ c4d.EventAdd()
 py -3 -m py_compile path\to\your_script.py
 ```
 
-8. Send the script to C4D from the repository root. Mutating requests are protected automatically:
-
-```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.py
-```
-
-9. If working directly inside the installed skill folder, send scripts with:
+8. Send the script to C4D from the skill folder. Mutating requests are protected automatically:
 
 ```powershell
 py -3 scripts\send_to_c4d.py path\to\your_script.py
 ```
 
-10. Inspect `execution_ok`, `verification_ok`, `protection`, diff, assertions, and warnings. Treat only `ok: true` as an overall successful request.
-11. For version-sensitive behavior, run the bundled probe:
+9. Inspect `execution_ok`, `verification_ok`, `protection`, diff, assertions, and warnings. Treat only `ok: true` as an overall successful request.
+10. For version-sensitive behavior, run the bundled probe:
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\probe_c4d_version.py
+py -3 scripts\send_to_c4d.py scripts\c4d\probe_c4d_version.py
 ```
 
 Use the returned `sdk_docs_hint` only when official SDK lookup is warranted.
@@ -102,7 +98,7 @@ Use the returned `sdk_docs_hint` only when official SDK lookup is warranted.
 For a closed-loop scene change, return task data through `_result` and add assertions or an optional preview:
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --detailed --assertions rules.json --preview path\to\script.py
+py -3 scripts\send_to_c4d.py --detailed --assertions rules.json --preview path\to\script.py
 ```
 
 Use assertions as the primary correctness signal. Use preview only when geometry, composition, visibility, or materials require visual evidence. A failed assertion or invalid preview produces `ok: false` and a nonzero client exit code.
@@ -114,7 +110,7 @@ Preview verification uses Cinema 4D's viewport renderer by default because it is
 Preview images default to 1024 by 1024 pixels. Orthographic active views keep their front, back, left, right, top, or bottom orientation when the temporary preview camera frames the requested objects.
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --preview --preview-renderer standard path\to\script.py
+py -3 scripts\send_to_c4d.py --preview --preview-renderer standard path\to\script.py
 ```
 
 Do not select Standard, Physical, Redshift, or third-party renderers for unfamiliar visual verification unless the user asks to validate rendered output.

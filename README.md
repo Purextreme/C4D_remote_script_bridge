@@ -5,7 +5,7 @@
 ## 文件结构
 
 ```text
-skills/c4d-remote-executor/
+c4d-remote-executor/
   SKILL.md
   agents/openai.yaml
   scripts/send_to_c4d.py
@@ -19,11 +19,13 @@ skills/c4d-remote-executor/
 
 ## 安装 Skill
 
-在本仓库根目录运行：
+首次安装时，将 GitHub 仓库直接克隆到 Codex 的 Skill 目录。
 
 ```powershell
-Copy-Item -Recurse -Force .\skills\c4d-remote-executor $env:USERPROFILE\.codex\skills\c4d-remote-executor
+git clone https://github.com/Purextreme/C4D_remote_script_bridge.git "$env:USERPROFILE\.codex\skills\c4d-remote-executor"
 ```
+
+Skill 目录同时是 Git 工作区。直接在其中编辑和验证，提交后从同一目录运行 `git push origin main`。
 
 新 Codex 会话中可以直接使用：
 
@@ -35,7 +37,7 @@ Copy-Item -Recurse -Force .\skills\c4d-remote-executor $env:USERPROFILE\.codex\s
 
 1. 在 C4D 中打开 `Edit > Preferences > Open Preferences Folder`。
 2. 进入 `plugins` 目录；如果 C4D 尚未生成该目录，再创建它。
-3. 将仓库中的 `skills/c4d-remote-executor/assets/remote_executor/` 文件夹整体复制到 `plugins` 目录。
+3. 将仓库中的 `assets/remote_executor/` 文件夹整体复制到 `plugins` 目录。
 4. 重启 Cinema 4D。
 
 复制完成后的结构应为：
@@ -63,7 +65,7 @@ C4D Remote Executor v2 listening on 127.0.0.1:4567
 
 Socket worker 只负责网络传输、JSON 解析、排队和返回结果。用户脚本、scene snapshot、assertions、preview，以及所有 Document、Object 和 Viewport 操作，均由 `MainThreadDispatcher` 调度到 Cinema 4D 主线程执行，避免从 socket worker 访问 C4D 场景 API 导致不稳定或卡死。
 
-每个请求响应都包含 `diagnostics`，用于报告 worker、dispatcher、队列等待和主线程执行耗时。Worker 最多等待五分钟；若 C4D Python 调用已经开始，超时只能停止等待，不能安全地中断执行或自动回滚。完整设计见 `skills/c4d-remote-executor/references/bridge_v2_architecture.md`。
+每个请求响应都包含 `diagnostics`，用于报告 worker、dispatcher、队列等待和主线程执行耗时。Worker 最多等待五分钟；若 C4D Python 调用已经开始，超时只能停止等待，不能安全地中断执行或自动回滚。完整设计见 `references/bridge_v2_architecture.md`。
 
 ## 自动保护
 
@@ -72,13 +74,13 @@ Client 默认把请求视为会修改场景，并在执行用户代码前创建 
 同一文档、同一 `operation_id` 在 24 小时内复用同一份已验证备份，适合分块动画或批量操作：
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --operation-id my-job-001 path\to\chunk.py
+py -3 scripts\send_to_c4d.py --operation-id my-job-001 path\to\chunk.py
 ```
 
 纯读取脚本应明确使用 `--read-only`，不需要场景快照时可同时使用 `--no-snapshot`：
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --read-only --no-snapshot path\to\probe.py
+py -3 scripts\send_to_c4d.py --read-only --no-snapshot path\to\probe.py
 ```
 
 `--no-protect` 只用于明确隔离的临时测试；它会在响应中产生绕过保护警告。自动备份是灾难恢复保障，不能替代场景操作自身的 Undo 事务。
@@ -88,7 +90,7 @@ py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --read-only --no-snapsho
 在本仓库根目录打开 PowerShell：
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\test_create_cube.py
+py -3 scripts\send_to_c4d.py scripts\c4d\test_create_cube.py
 ```
 
 成功时终端会打印包含 `ok: true`、scene snapshot 和 diff 的 JSON；C4D 当前场景中会创建一个名称为 `Remote_Test_Cube` 的 Cube。
@@ -96,19 +98,19 @@ py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-execut
 运行版本探针：
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\scripts\c4d\probe_c4d_version.py
+py -3 scripts\send_to_c4d.py scripts\c4d\probe_c4d_version.py
 ```
 
 发送自定义脚本：
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py path\to\your_script.py
+py -3 scripts\send_to_c4d.py path\to\your_script.py
 ```
 
 脚本可给保留变量 `_result` 赋值，JSON 响应会返回该值。按需添加 scene assertions 和预览：
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --assertions rules.json --preview path\to\your_script.py
+py -3 scripts\send_to_c4d.py --assertions rules.json --preview path\to\your_script.py
 ```
 
 `--preview` 默认以 1024×1024 输出，并使用临时 Camera、Viewport Renderer 和克隆的 settings，不修改正式 RenderData；正交活动视图会保留 front、back、left、right、top 或 bottom 方向。client 会拒绝全黑、全白、全透明或低方差图片，并以非零退出码报告 assertion 或图像验证失败。只有用户明确要求验证标准渲染结果时，才使用 `--preview-renderer standard`。
@@ -119,21 +121,21 @@ py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py --assertions rules.json 
 离线检查：
 
 ```powershell
-py -3 -X utf8 skills\c4d-remote-executor\tests\test_send_to_c4d.py -v
+py -3 -X utf8 tests\test_send_to_c4d.py -v
 ```
 
-C4D 快速回归与完整回归：
+在 C4D 中打开一个至少包含一个对象的独立测试工程，再运行快速回归和完整回归。
 
 ```powershell
-py -3 -X utf8 skills\c4d-remote-executor\tests\run_product_suite.py --quick
-py -3 -X utf8 skills\c4d-remote-executor\tests\run_product_suite.py
+py -3 -X utf8 tests\run_product_suite.py --quick
+py -3 -X utf8 tests\run_product_suite.py
 ```
 
-套件覆盖常见对象、层级、PSR、材质、Tag、Layer、可见性、样条、Camera、Light、动画、Undo、保存/加载、结构化验证、预览、MoGraph、超时、并发和自动保护。所有场景改动在临时文档内完成，最后对原活动工程做状态与场景指纹对比。JSON 报告写入系统临时目录，不进入仓库。严格测试流程和发布门槛见 `skills/c4d-remote-executor/references/product_test_plan.md`。
+套件覆盖常见对象、层级、PSR、材质、Tag、Layer、可见性、样条、Camera、Light、动画、Undo、保存/加载、结构化验证、预览、MoGraph、超时、并发和自动保护。所有场景改动在临时文档内完成，最后对原活动工程做状态与场景指纹对比。JSON 报告写入系统临时目录，不进入仓库。严格测试流程和发布门槛见 `references/product_test_plan.md`。
 
 ## 速查表使用原则
 
-SDK 速查表位于 `skills/c4d-remote-executor/references/c4d_sdk_knowledge/`。
+SDK 速查表位于 `references/c4d_sdk_knowledge/`。
 
 Agent 正常写 C4D 脚本时应先读 `index.json`，再按需读取最小相关的 `api/*.md` 或 `recipes/*.md`。只有遇到未验证 API 时才读 `pending_verify.md`，本地速查表和 C4D 实测都不足时再查官方 Maxon SDK。
 

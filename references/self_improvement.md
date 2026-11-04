@@ -19,7 +19,7 @@ Finish and verify the user's task before recording the lesson. Recording must no
 1. Search `references/improvements/` and the relevant `c4d_sdk_knowledge/` files for the API name, error, and working alternative. Update an existing candidate only when it is the same finding; otherwise create a new file.
 2. Name a new file `YYYY-MM-DD-HHMM-short-topic.md`, using local time and a lowercase hyphenated topic. Create `references/improvements/` when the first candidate is recorded.
 3. Keep the entry short and factual. Remove API keys, personal data, absolute machine paths, unrelated scene data, and large logs.
-4. Write the entry relative to the active skill root. If operating from a copied Codex skill, preserve and copy its candidate files back to the repository source before replacing that copy during deployment.
+4. Save the entry under `references/improvements/` in the skill repository. Keep its candidate status until batch review.
 5. Do not edit `index.json`, `api/*.md`, `recipes/*.md`, or `pending_verify.md` merely because a candidate was recorded.
 
 Use this structure:
@@ -63,6 +63,6 @@ Review candidates in batches, not during unrelated C4D tasks. For each candidate
 4. Absorb verified behavior into the smallest relevant `api/*.md` or `recipes/*.md` file. Put unresolved API questions in `pending_verify.md` instead.
 5. Add or retain a focused script under `c4d_sdk_knowledge/verify_scripts/` when regression coverage is valuable.
 6. Update `index.json` only if routing keywords or file routes change.
-7. Delete the candidate file after its useful content and evidence have been absorbed; Git history remains the archive.
+7. After absorption, move the original to `references/improvements/archive/` to preserve the evidence. Keep only pending candidates at the top level of `references/improvements/`.
 
 Do not load all candidate files during normal C4D work. Read only this rule after a qualifying discovery, and read the candidate directory only during duplicate checks or an explicit batch review.

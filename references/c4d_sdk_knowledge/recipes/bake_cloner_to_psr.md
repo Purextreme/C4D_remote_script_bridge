@@ -90,7 +90,7 @@ key.SetInterpolation(curve, c4d.CINTERPOLATION_LINEAR)
 可先运行不修改活动文档的 Bridge v2 小型回归：
 
 ```powershell
-py -3 skills\c4d-remote-executor\scripts\send_to_c4d.py skills\c4d-remote-executor\references\c4d_sdk_knowledge\verify_scripts\verify_bridge_v2_cloner_bake.py
+py -3 scripts\send_to_c4d.py references\c4d_sdk_knowledge\verify_scripts\verify_bridge_v2_cloner_bake.py
 ```
 
 至少检查：

@@ -76,6 +76,12 @@ obj.SetMg(new_matrix)  # 设置世界矩阵
 - **来源**：https://developers.maxon.net/docs/py/2024_4_0a/modules/c4d/C4DAtom/GeListNode/BaseList2D/BaseObject/index.html#BaseObject.GetMg
 - **注意**：对象必须已插入文档才能使用 GetMg
 
+### 透视视口的编辑器相机
+
+- 用 `draw = doc.GetActiveBaseDraw()` 取得目标视口，再用 `camera = draw.GetEditorCamera()` 取得编辑器相机。先确认视口正在使用该相机，并通过 `camera[c4d.CAMERA_PROJECTION] == c4d.Pperspective` 确认透视投影。`GetSceneCamera(doc)` 返回其他对象时，该视口链接了场景对象。
+- 用 `camera[c4d.CAMERAOBJECT_FOV]` 读取视角。若要让模型充满视口，先用世界空间边界和目标视口的投影参数计算相机矩阵。通过 `camera.SetMg(matrix)` 写入，调用 `c4d.EventAdd()`，再用 `GetMg()` 验证。改变活动工程视口时，走 Skill 的修改保护流程。
+- C4D 2024.5.1 隔离文档已验证透视相机的 FOV 读取和位置回读。复现脚本为 `../verify_scripts/verify_document_lifecycle.py`。[Maxon BaseDraw 文档](https://developers.maxon.net/docs/cpp/2024_5_0/page_manual_basedraw.html)
+
 ### obj.SetMl(m) / obj.GetMl()
 
 - **用途**：设置/获取本地矩阵

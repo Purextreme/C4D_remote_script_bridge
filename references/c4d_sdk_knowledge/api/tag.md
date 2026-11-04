@@ -24,6 +24,10 @@ current_mat = tag.GetMaterial()
 ```
 - **来源**：https://developers.maxon.net/docs/py/2024_4_0a/modules/c4d/C4DAtom/GeListNode/BaseList2D/BaseTag/TextureTag/index.html#TextureTag.SetMaterial
 
+### 清除材质引用
+
+在 C4D 2024.5.1 中，`tag.SetMaterial(None)` 会抛出 `TypeError`。用 `tag[c4d.TEXTURETAG_MATERIAL] = None` 清除，并通过 `tag.GetMaterial() is None` 验证。需要恢复时，保存原材质引用并调用 `tag.SetMaterial(material)`。
+
 ## tag.SetPos(v) / tag.GetPos()
 
 - **用途**：设置/获取贴图投影位置
@@ -72,6 +76,22 @@ all_tags = obj.GetTags()
 
 - **用途**：将已创建的 Tag 插入对象
 - **写法**：`obj.InsertTag(tag)`
+
+## VertexColorTag 的多边形角点存储
+
+在 C4D 2024.5.1 中，对未挂载的标签调用 `SetPerPointMode(False)` 返回 `False`。先挂载到 `PolygonObject`，再转换并检查返回值、存储模式和元素数。
+
+```python
+tag = c4d.VertexColorTag(obj.GetPolygonCount())
+obj.InsertTag(tag)
+if not tag.SetPerPointMode(False):
+    raise RuntimeError("Cannot switch to polygon-corner colors")
+if tag.IsPerPointColor() or tag.GetDataCount() != obj.GetPolygonCount():
+    raise RuntimeError("Unexpected vertex color storage layout")
+handle = tag.GetDataAddressW()
+```
+
+通过检查后才获取数据句柄并按多边形索引写入角点。`SetPerPointMode()` 会使此前取得的数据句柄失效。复现脚本为 `../verify_scripts/verify_tag_storage.py`。[Maxon VertexColorTag 文档](https://developers.maxon.net/docs/py/2024_3_0/modules/c4d/C4DAtom/GeListNode/BaseList2D/BaseTag/VariableTag/VertexColorTag/index.html)
 
 ## obj.KillTag(type)
 

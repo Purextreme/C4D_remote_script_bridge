@@ -10,6 +10,14 @@
 - **来源**：https://developers.maxon.net/docs/py/2024_4_0a/modules/c4d.documents/index.html#c4d.documents.GetActiveDocument
 - **注意**：C4D Script Manager 通常提供内置变量 `doc`；本 remote bridge 不提供，bridge 脚本应显式调用 `GetActiveDocument()`。
 
+## 文档身份与临时文档清理
+
+- 在 C4D 2024.5.1 中，同一文档的两次 `GetActiveDocument()` 可以返回不同的 Python 包装对象。用 `a == b` 比较仍然有效的文档包装对象。`is` 和 `id()` 比较的是 Python 包装对象的身份，`BaseDocument` 在该版本也没有 `GetGUID()`。
+- 只需要在临时文档上执行 SDK 操作时，优先直接使用独立的 `BaseDocument()`。需要活动视口时，在切换前检查原活动文档。`InsertBaseDocument()` 可能自动关闭活动的空白文档，原包装对象随后会失效。测试套件要求原活动工程至少有一个对象。[Maxon 文档](https://developers.maxon.net/docs/cpp/2023_1/c4d__basedocument_8h.html)
+- 原工程仍在打开列表中时，在 `finally` 中先 `SetActiveDocument(original)`，再 `KillDocument(temporary)`，最后 `c4d.EventAdd()`。用 `GetActiveDocument() == original` 验证恢复结果。
+- 如果活动文档已为空，恢复请求使用 `--no-snapshot`。从 `GetFirstDocument()` 开始遍历已打开文档，确认目标后再激活。
+- 复现脚本为 `../verify_scripts/verify_document_lifecycle.py`。
+
 ## doc.StartUndo() / doc.EndUndo()
 
 - **用途**：开始/结束 Undo 事务

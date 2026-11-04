@@ -16,16 +16,16 @@
 ## 前置条件
 
 1. 当前仓库工作区的既有变更来源明确。
-2. Cinema 4D 已打开测试工程，完整 `remote_executor` 插件已加载并监听 `127.0.0.1:4567`。
+2. Cinema 4D 的活动工程是至少包含一个对象的独立测试工程。插入临时文档可能使 C4D 自动关闭活动的空白文档。完整 `remote_executor` 插件须已加载并监听 `127.0.0.1:4567`。
 3. 安装插件目录中的 `remote_executor.pyp`、`verification_core.py`、`preview_core.py`、`protection_core.py` 与仓库 source hash 一致。
 4. 本机 Python 3 可运行；预览验证环境安装 Pillow。
 
 ## 执行顺序
 
 ```powershell
-py -3 -X utf8 skills\c4d-remote-executor\tests\test_send_to_c4d.py -v
-py -3 -X utf8 skills\c4d-remote-executor\tests\run_product_suite.py --quick
-py -3 -X utf8 skills\c4d-remote-executor\tests\run_product_suite.py
+py -3 -X utf8 tests\test_send_to_c4d.py -v
+py -3 -X utf8 tests\run_product_suite.py --quick
+py -3 -X utf8 tests\run_product_suite.py
 ```
 
 快速套件使用 20 次串行和 20 次并发请求；完整套件使用 100 次串行和 160 次并发请求。每次运行在 `%TEMP%\C4DRemoteExecutorTests` 写入独立 JSON 报告。
