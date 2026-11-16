@@ -40,7 +40,7 @@ py -3 -X utf8 tests\run_product_suite.py
 | PRO-001 | 协议 | 非法 JSON、Unicode、命名空间隔离、4 MiB 上限和并发串行化符合契约 |
 | C4D-001 | 常见操作 | Primitive、层级、PSR、材质/TextureTag、Bitmap 路径、Layer、可见性、Spline、Camera、Light、动画、Undo、保存/加载均通过 |
 | VER-001 | 闭环验证 | before/after snapshot、diff 和 assertions 正确报告创建与修改 |
-| VIS-001 | 视觉验证 | Viewport 预览可生成，尺寸、文件、像素方差和透明度检查有效 |
+| VIS-001 | 视觉验证 | 继承无效输出路径时 Viewport 仍只写预览 PNG，原渲染设置保持不变，尺寸、像素方差和透明度检查有效 |
 | MOG-001 | MoGraph | Cloner-to-PSR 三帧采样的实例数、轨道、键数和矩阵误差符合预期 |
 | PERF-001 | 性能 | 10/100/1000/5000 对象 snapshot 均完成并记录耗时与 JSON 大小 |
 | SAFE-001 | 自动保护 | 未保存 dirty、已保存 clean、已保存 dirty、中文文件名、外部恢复、manifest/hash、operation 复用、只读跳过、失败阻断全部通过 |

@@ -543,8 +543,12 @@ _result = {"created": True}
             self.close_temp_document(info)
 
     def test_preview(self):
-        info = self.open_temp_document(
-            """
+        with tempfile.TemporaryDirectory(prefix="c4d_preview_output_") as directory:
+            fixture = Path(directory)
+            invalid_parent = fixture / "inherited"
+            invalid_parent.write_bytes(b"sentinel")
+            info = self.open_temp_document(
+                """
 cube = c4d.BaseObject(c4d.Ocube)
 cube.SetName("Preview_Cube")
 cube.SetRelPos(c4d.Vector(-80, 0, 0))
@@ -556,35 +560,58 @@ temp.InsertObject(sphere)
 light = c4d.BaseObject(c4d.Olight)
 light.SetRelPos(c4d.Vector(250, 300, 350))
 temp.InsertObject(light)
-"""
-        )
-        preview_path = None
-        try:
-            response = self.send(
-                "_result = {'preview': True}",
-                verify={"snapshot": False, "preview": "viewport", "preview_width": 512, "preview_height": 512},
-                timeout=60,
+
+path = %s
+settings = temp.GetActiveRenderData().GetDataInstance()
+settings[c4d.RDATA_GLOBALSAVE] = True
+settings[c4d.RDATA_SAVEIMAGE] = True
+settings[c4d.RDATA_FORMAT] = c4d.FILTER_PNG
+settings.SetFilename(c4d.RDATA_PATH, path + "/image")
+settings[c4d.RDATA_MULTIPASS_SAVEIMAGE] = True
+settings.SetFilename(c4d.RDATA_MULTIPASS_FILENAME, path + "/multipass")
+""" % json_literal(invalid_parent.as_posix())
             )
-            self.require_ok(response)
-            preview = response["verification"]["preview"]
-            preview_path = Path(preview["path"])
-            if preview["render_result"] != 0 or not preview_path.is_file() or preview_path.stat().st_size < 100:
-                raise AssertionError("preview render artifact is invalid")
-            inspection = None
+            read_settings = """
+settings = c4d.documents.GetActiveDocument().GetActiveRenderData().GetDataInstance()
+_result = {
+    "global_save": bool(settings[c4d.RDATA_GLOBALSAVE]),
+    "image_save": bool(settings[c4d.RDATA_SAVEIMAGE]),
+    "multipass_save": bool(settings[c4d.RDATA_MULTIPASS_SAVEIMAGE]),
+    "image_path": settings[c4d.RDATA_PATH],
+    "multipass_path": settings[c4d.RDATA_MULTIPASS_FILENAME],
+}
+"""
+            preview_path = None
             try:
-                if str(SKILL_ROOT / "scripts") not in sys.path:
-                    sys.path.insert(0, str(SKILL_ROOT / "scripts"))
-                from image_inspection import inspect_image
-                inspection = inspect_image(preview_path)
-                if not inspection["valid"]:
-                    raise AssertionError("preview image inspection failed: %r" % inspection)
-            except ImportError:
-                inspection = {"skipped": "Pillow is not installed"}
-            return {"preview": preview, "inspection": inspection}
-        finally:
-            self.close_temp_document(info)
-            if preview_path and preview_path.is_file():
-                preview_path.unlink()
+                response = self.send(
+                    read_settings,
+                    verify={"snapshot": False, "preview": "viewport", "preview_width": 512, "preview_height": 512},
+                    timeout=60,
+                )
+                settings_before = self.require_ok(response)
+                preview = response["verification"]["preview"]
+                preview_path = Path(preview["path"])
+                if self.require_ok(self.send(read_settings)) != settings_before:
+                    raise AssertionError("preview changed the scene render settings")
+                if list(fixture.iterdir()) != [invalid_parent] or invalid_parent.read_bytes() != b"sentinel":
+                    raise AssertionError("preview wrote to an inherited render destination")
+                if preview["render_result"] != 0 or not preview_path.is_file() or preview_path.stat().st_size < 100:
+                    raise AssertionError("preview render artifact is invalid")
+                inspection = None
+                try:
+                    if str(SKILL_ROOT / "scripts") not in sys.path:
+                        sys.path.insert(0, str(SKILL_ROOT / "scripts"))
+                    from image_inspection import inspect_image
+                    inspection = inspect_image(preview_path)
+                    if not inspection["valid"]:
+                        raise AssertionError("preview image inspection failed: %r" % inspection)
+                except ImportError:
+                    inspection = {"skipped": "Pillow is not installed"}
+                return {"preview": preview, "inspection": inspection}
+            finally:
+                self.close_temp_document(info)
+                if preview_path and preview_path.is_file():
+                    preview_path.unlink()
 
     def test_cloner_bake(self):
         code = (VERIFY_SCRIPTS / "verify_bridge_v2_cloner_bake.py").read_text(encoding="utf-8")

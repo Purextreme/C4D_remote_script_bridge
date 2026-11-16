@@ -120,6 +120,10 @@ def render_preview(path, objects=None, width=1024, height=1024, margin=1.25, ren
         settings[c4d.RDATA_RENDERENGINE] = render_engines[renderer]
         settings[c4d.RDATA_XRES] = width
         settings[c4d.RDATA_YRES] = height
+        # The bitmap is saved explicitly below. Never use the scene output settings.
+        settings[c4d.RDATA_GLOBALSAVE] = False
+        settings[c4d.RDATA_SAVEIMAGE] = False
+        settings[c4d.RDATA_MULTIPASS_SAVEIMAGE] = False
         bitmap = c4d.bitmaps.BaseBitmap()
         init_result = bitmap.Init(width, height, 24)
         render_result = c4d.documents.RenderDocument(doc, settings, bitmap, c4d.RENDERFLAGS_EXTERNAL)

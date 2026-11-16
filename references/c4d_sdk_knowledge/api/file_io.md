@@ -48,3 +48,14 @@ path = c4d.storage.LoadDialog(c4d.FILESELECTTYPE_SCENES, "选择文件")
 path = c4d.storage.SaveDialog(c4d.FILESELECTTYPE_SCENES, "保存文件")
 ```
 - **来源**：https://developers.maxon.net/docs/py/2024_4_0a/modules/c4d.storage/index.html#c4d.storage.LoadDialog
+
+## RenderDocument 的内存预览与输出隔离
+
+C4D 2024.5.1 实测，场景的保存设置指向无效路径时，内存预览也可能触发 Unable to write file...，阻塞主线程。预览只需要内存位图时，先用 RenderData 的副本关闭全局、普通图片和多通道保存，再显式写出所需 PNG。
+
+~~~python
+settings = doc.GetActiveRenderData().GetDataInstance().GetClone(c4d.COPYFLAGS_NONE)
+settings[c4d.RDATA_GLOBALSAVE] = False
+settings[c4d.RDATA_SAVEIMAGE] = False
+settings[c4d.RDATA_MULTIPASS_SAVEIMAGE] = False
+~~~

@@ -76,7 +76,7 @@
     "files": ["api/gui.md"]
   },
   "file_io": {
-    "keywords": ["save", "load", "merge", "export", "import", "保存", "加载", "导入", "导出", "SaveDocument", "LoadDocument", "MergeDocument"],
+    "keywords": ["save", "load", "merge", "export", "import", "保存", "加载", "导入", "导出", "SaveDocument", "LoadDocument", "MergeDocument", "RenderDocument", "RDATA_SAVEIMAGE", "preview output"],
     "files": ["api/file_io.md"]
   },
   "modeling_command": {
