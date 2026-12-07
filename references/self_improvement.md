@@ -16,8 +16,8 @@ Finish and verify the user's task before recording the lesson. Recording must no
 
 ## How to Record
 
-1. Search `references/improvements/` and the relevant `c4d_sdk_knowledge/` files for the API name, error, and working alternative. Update an existing candidate only when it is the same finding; otherwise create a new file.
-2. Name a new file `YYYY-MM-DD-HHMM-short-topic.md`, using local time and a lowercase hyphenated topic. Create `references/improvements/` when the first candidate is recorded.
+1. Check the relevant SDK notes for existing guidance. Do not list, read or update previous candidates during recording.
+2. Name a new file `YYYY-MM-DD-HHMM-short-topic.md`, using local time and a lowercase hyphenated topic. Create `references/improvements/` when the first candidate is recorded. Create the file exclusively. On a name collision, append a numeric suffix and retry.
 3. Keep the entry short and factual. Remove API keys, personal data, absolute machine paths, unrelated scene data, and large logs.
 4. Save the entry under `references/improvements/` in the skill repository. Keep its candidate status until batch review.
 5. Do not edit `index.json`, `api/*.md`, `recipes/*.md`, or `pending_verify.md` merely because a candidate was recorded.
@@ -55,7 +55,7 @@ Known version limits, remaining uncertainty, and where this could eventually be 
 
 ## Review and Absorption
 
-Review candidates in batches, not during unrelated C4D tasks. For each candidate:
+Only on explicit batch review, read the top-level Markdown files in `references/improvements/` and group duplicates while preserving each source. Exclude `archive/` even if an older original still says `candidate`. For each finding:
 
 1. Reproduce it with a focused script, preferably in a temporary document.
 2. Check version sensitivity and official Maxon documentation when relevant.
@@ -63,6 +63,6 @@ Review candidates in batches, not during unrelated C4D tasks. For each candidate
 4. Absorb verified behavior into the smallest relevant `api/*.md` or `recipes/*.md` file. Put unresolved API questions in `pending_verify.md` instead.
 5. Add or retain a focused script under `c4d_sdk_knowledge/verify_scripts/` when regression coverage is valuable.
 6. Update `index.json` only if routing keywords or file routes change.
-7. After absorption, move the original to `references/improvements/archive/` to preserve the evidence. Keep only pending candidates at the top level of `references/improvements/`.
+7. For each closed entry, set its status to `absorbed` or `rejected`, record the evidence and destination or reason, then move it without overwriting any file to `references/improvements/archive/` to preserve the evidence. Keep only pending candidates at the top level of `references/improvements/`.
 
-Do not load all candidate files during normal C4D work. Read only this rule after a qualifying discovery, and read the candidate directory only during duplicate checks or an explicit batch review.
+Keep inconclusive findings marked `unresolved` with the next check.
