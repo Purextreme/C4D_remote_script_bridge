@@ -117,6 +117,8 @@ Do not select Standard, Physical, Redshift, or third-party renderers for unfamil
 
 ## Verification Rules
 
+For named Octane Beauty or Cryptomatte channels, see the [OpenImageIO example](../task-cards/references/multilayer-exr-openimageio.md).
+
 - If an API is listed in `pending_verify.md`, write a small verification script before using it in production-style scene scripts.
 - Reusable verification scripts belong in `references/c4d_sdk_knowledge/verify_scripts`.
 - Print clear results, catch exceptions, and clean up temporary scene data when practical.
