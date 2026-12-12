@@ -1,75 +1,19 @@
-# Repository Guidelines
+# Repository guidelines
 
-## Project Structure & Module Organization
+Maintain the installable skill in this Git root. The [entry point](SKILL.md) covers operating rules. `agents/openai.yaml` holds UI metadata. The [script index](references/script-index.md) separates read-only probes, scene edits and tests. Keep local configurations, caches, generated scenes and machine paths out of the repository.
 
-The repository root is the `c4d-remote-executor` Codex skill directory.
+## Code and execution
 
-- `SKILL.md` defines the agent workflow and safety rules.
-- `scripts/send_to_c4d.py` is the local Python client; runnable C4D examples
-  live in `scripts/c4d/`.
-- `assets/remote_executor/` is the complete Cinema 4D plugin folder containing
-  the plugin and its verification and preview modules; copy this folder directly
-  into Cinema 4D's `plugins` directory.
-- `references/c4d_sdk_knowledge/` contains the indexed SDK notes: `api/` for
-  API behavior, `recipes/` for reusable patterns, and `verify_scripts/` for
-  focused C4D probes.
-- `agents/openai.yaml` supplies skill metadata.
+- Target the current Bridge v2 protocol. Use Python 3, four spaces, snake_case and descriptive filenames. Keep client code in `scripts/` and distribute the complete `assets/remote_executor/` plugin folder.
+- Keep the listener on loopback. Socket workers transport, parse, queue and return results. All C4D operations and checks run through `MainThreadDispatcher`. A timeout cannot cancel a running script. See the [architecture](references/bridge_v2_architecture.md) for implementation detail.
+- Call the entry function at module level, scope undo carefully and finish changes with `c4d.EventAdd()`. Test syntax before submitting a script. Inspect both the client exit status and the structured result. The [verification guide](references/verification.md) covers assertions, preview and limitations. The [feasibility report](references/verification_feasibility_report.md) is historical background.
 
-Do not add generated C4D scenes, caches, or local configuration files to the
-repository. Do not hard-code user profiles, drive letters, C4D preference
-paths, or other machine-specific locations.
+## SDK maintenance
 
-## Development & Verification Commands
+Use the [SDK index](references/c4d_sdk_knowledge/index.json) to find only the relevant material. Ordinary work may produce an evidence-backed candidate under the [recording rules](references/self_improvement.md). It never triggers a scan of prior candidates or immediate changes to SDK notes. Only an explicitly requested batch review may reproduce, approve and absorb findings. Keep reusable regression probes in `references/c4d_sdk_knowledge/verify_scripts/`. Change the index only for keyword or path changes.
 
-Use PowerShell from the repository root. Compile a script before sending it:
+## Tests and release
 
-```powershell
-py -3 -m py_compile scripts\c4d\test_create_cube.py
-py -3 scripts\send_to_c4d.py scripts\c4d\test_create_cube.py
-py -3 scripts\send_to_c4d.py scripts\c4d\probe_c4d_version.py
-py -3 scripts\send_to_c4d.py references\c4d_sdk_knowledge\verify_scripts\verify_bridge_v2_cloner_bake.py
-```
+From the root, run `python -X utf8 -m unittest discover -s tests -p "test_*.py" -v` offline. Check documentation against the actual command options and response fields. Before sharing a changed skill, follow the [product test plan](references/product_test_plan.md). Run offline tests, quick and full suites with the matching plugin, Pillow and an independent test document containing at least one object. Every case must pass, including `STATE-001` proving the original document stayed unchanged. A local documentation check alone does not establish release readiness.
 
-Use an available Python 3 interpreter, preferably from a venv; do not assume a
-specific local minor version. The first command checks Python syntax. The
-latter commands require a running C4D instance with the plugin loaded on
-`127.0.0.1:4567`. The bridge protocol is JSON-only: inspect `execution_ok`,
-`verification_ok`, assertions, diff, warnings, and optional preview, and treat
-only `ok: true` plus a zero client exit code as overall success. Preview image
-inspection additionally requires Pillow in the client environment.
-
-## Coding Style & Naming Conventions
-
-Use Python with four-space indentation, snake_case functions and variables,
-and descriptive script names such as `create_material_tag.py`. Keep submitted
-C4D scripts small and repeatable. Because the bridge uses `exec`, invoke task
-logic at module level (for example, `main()`); do not rely solely on an
-`if __name__ == "__main__"` guard. Scene-changing scripts should use C4D undo
-blocks and end with `c4d.EventAdd()`.
-
-## Testing & SDK Documentation
-
-There is no conventional unit-test suite. Use the focused probes under
-`references/c4d_sdk_knowledge/verify_scripts/`, test behavior in C4D, return or
-print clear results, and clean up temporary objects when practical.
-Read `references/c4d_sdk_knowledge/index.json` first and consult only the
-relevant API or recipe files. For an unverified API, add a probe under
-`verify_scripts/`, then record confirmed behavior in the matching reference
-document and update `index.json` only if routing keywords change.
-
-Bridge v2 socket workers only handle transport, JSON parsing, queueing, and
-returning results. User scripts, verification, previews, and all scene or
-document operations execute through `MainThreadDispatcher` on Cinema 4D's main
-thread. Keep C4D API access out of socket handlers. Requests have a five-minute
-worker wait timeout, but an already-running C4D Python call cannot be safely
-cancelled or rolled back automatically.
-
-## Commits & Pull Requests
-
-Use short imperative commit subjects matching the existing history, e.g.
-`Add version-aware C4D SDK checks` or `Trim README structure note`. Keep each
-commit focused. Pull requests should explain the user-visible skill change,
-list C4D/Python versions used for verification, link relevant issues, and
-include console output or screenshots when scene behavior changed. Never expose
-the local bridge beyond its loopback binding without an explicit security
-review.
+Stage only intended paths. Keep private candidate notes and archives out of unrelated commits. Use short imperative commit subjects. For review, describe user impact, relevant versions, verification performed and any remaining live checks. Include sanitized output only when it clarifies behavior.

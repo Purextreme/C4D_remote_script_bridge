@@ -4,15 +4,16 @@ Use this file to capture reusable lessons discovered while operating Cinema 4D. 
 
 ## When to Record
 
-Create one new Markdown file under `references/improvements/` only when all of these are true:
+Ordinary successful work requires no entry. After making the main task safe and verifying its outcome, record a single reusable finding when either of these conditions applies.
 
-- A C4D API, constant, call order, threading rule, bridge behavior, or reusable code pattern failed or behaved differently from the current skill guidance.
-- A corrected alternative then succeeded with direct evidence, such as `ok: true`, an assertion, a focused probe, a scene diff, or an inspected result.
-- The lesson is likely to be useful beyond the current task.
+- A C4D API, constant, call order, threading rule, bridge behavior or code pattern failed or contradicted guidance. A corrected alternative then succeeded with direct evidence.
+- A focused probe verified previously undocumented behavior with version information and an observable result. A successful call alone is insufficient.
+
+Keep the smallest useful evidence, such as an assertion, a scene comparison or an inspected probe result. Even a verified new behavior remains a candidate until separate review.
 
 Also record a still-unresolved but repeatable contradiction when it could prevent unsafe scene changes. Mark it clearly as unresolved and include the evidence. Do not record ordinary typos, task-specific object names, user input mistakes, transient connection failures, guesses, or facts already covered by the SDK knowledge files.
 
-Finish and verify the user's task before recording the lesson. Recording must not replace task verification or turn a failed attempt into a claimed success.
+Recording must never delay recovery or turn a failed attempt into a claimed success.
 
 ## How to Record
 
@@ -20,7 +21,7 @@ Finish and verify the user's task before recording the lesson. Recording must no
 2. Name a new file `YYYY-MM-DD-HHMM-short-topic.md`, using local time and a lowercase hyphenated topic. Create `references/improvements/` when the first candidate is recorded. Create the file exclusively. On a name collision, append a numeric suffix and retry.
 3. Keep the entry short and factual. Remove API keys, personal data, absolute machine paths, unrelated scene data, and large logs.
 4. Save the entry under `references/improvements/` in the skill repository. Keep its candidate status until batch review.
-5. Do not edit `index.json`, `api/*.md`, `recipes/*.md`, or `pending_verify.md` merely because a candidate was recorded.
+5. Recording a candidate leaves the entire `references/c4d_sdk_knowledge/` tree unchanged.
 
 Use this structure:
 
@@ -36,13 +37,13 @@ Use this structure:
 
 What reusable operation was attempted.
 
-## Failed approach
+## Prior behavior or question
 
-Minimal code or API name, plus the exact relevant error or wrong result.
+Minimal API name and the exact failure, unexpected result or previously unverified question.
 
 ## Working approach
 
-Minimal corrected code or behavior. For unresolved findings, list the strongest current hypothesis instead.
+Minimal corrected code or directly observed behavior. For unresolved findings, describe the next safe check without presenting a hypothesis as fact.
 
 ## Evidence
 
@@ -55,13 +56,15 @@ Known version limits, remaining uncertainty, and where this could eventually be 
 
 ## Review and Absorption
 
+All SDK paths below are relative to `references/c4d_sdk_knowledge/` at the skill root.
+
 Only on explicit batch review, read the top-level Markdown files in `references/improvements/` and group duplicates while preserving each source. Exclude `archive/` even if an older original still says `candidate`. For each finding:
 
-1. Reproduce it with a focused script, preferably in a temporary document.
+1. Reproduce it with a focused script, preferably in a temporary document. A prior successful call is not a substitute for this check.
 2. Check version sensitivity and official Maxon documentation when relevant.
 3. Reject it if it is not repeatable, is task-specific, or duplicates existing knowledge.
-4. Absorb verified behavior into the smallest relevant `api/*.md` or `recipes/*.md` file. Put unresolved API questions in `pending_verify.md` instead.
-5. Add or retain a focused script under `c4d_sdk_knowledge/verify_scripts/` when regression coverage is valuable.
+4. Absorb only approved, independently reproduced behavior into the smallest relevant SDK `api/*.md` or `recipes/*.md` file. Remove only the resolved item from `pending_verify.md`. Keep genuine unresolved API questions there during explicit SDK review.
+5. Add or retain a focused script under `verify_scripts/` when regression coverage is valuable.
 6. Update `index.json` only if routing keywords or file routes change.
 7. For each closed entry, set its status to `absorbed` or `rejected`, record the evidence and destination or reason, then move it without overwriting any file to `references/improvements/archive/` to preserve the evidence. Keep only pending candidates at the top level of `references/improvements/`.
 
